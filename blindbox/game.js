@@ -15,8 +15,16 @@ export const SERIES=[
   ['粉黑女仆','#ff8fab',96,'不轻不重','沙沙…蕾丝裙摆的声'],['水手小丧','#7ab8e8',88,'轻巧','哗…海浪轻轻拍的声'],['紫伞哥特','#9a7ad0',116,'有点分量','叮…洋伞坠饰的声',0,0,1],['熊猫连帽','#8a8f98',102,'稳稳的','咚…竹子掉落的声'],['月亮睡衣','#b8a8e8',78,'轻飘飘','沙…被子摩擦的声'],['樱桃甜丧','#e85a7a',92,'不轻不重','叮铃…樱桃发夹的声',0,0,1],['草莓甜丧','#7fc8a4',92,'不轻不重','沙沙…草莓籽轻轻晃的声'],['吸血鬼萝莉','#c22a3a',128,'有点分量','叮…玫瑰与棺包的声'],['雨天小丧','#7ab8e8',104,'稳稳的','哗啦…伞面雨滴的声'],['蜂蜜小熊','#c89a6a',118,'有点分量','咚咚…蜂蜜罐的闷响'],['黑金女王','#c9a227',172,'最沉','铛——黑金王冠的沉响',1,1],['堕天使','#b8c4de',110,'有点分量','叮——残翼羽毛的声',1]])},
  {id:'boy',name:'少年气象局系列',short:'少年气象局',tab:'正太',accent:'#3a8fd0',asset:'boy',boxColors:['#d8ecff','#ffe9a8','#ffd9ec','#e6f2ff','#d2dcf5','#ffdcc2','#e2e6ea','#d8f2f7','#d8f5e2','#e8dcf5','#2a3a5a','#d8f7ec'],dolls:mkDolls([
   ['晴空观测员','#5ab8e8',86,'轻巧','',0,0,0],['积雨云邮差','#f5c542',104,'稳稳的',''],['彩虹记录员','#ff8fc7',92,'不轻不重',''],['雪花采样员','#b8d8f0',78,'轻飘飘',''],['雷电预警员','#3a5ab0',126,'有点分量',''],['晚霞摄影师','#ff9a5c',118,'有点分量',''],['雾气导航员','#8aa8b8',108,'稳稳的',''],['冰雹收集员','#7ad0e8',134,'挺压手',''],['微风信使','#6fd0b8',74,'最轻','',0,0,1],['日食守望者','#5a4a8a',122,'有点分量',''],['台风眼少年','#2a4a8a',170,'最沉','',1,1],['极光观测员','#4fd0a8',112,'有点分量','',1]])},
- {id:'deepsea',name:'深海打捞队系列',tab:'深海',soon:true},{id:'ghost',name:'幽灵旅馆系列',tab:'幽灵',soon:true},
- {id:'mecha',name:'机甲维修站系列',tab:'机甲',soon:true},{id:'circus',name:'复古马戏团系列',tab:'马戏',soon:true},
+ {id:'deepsea',name:'深海打捞队系列',short:'深海打捞队',tab:'深海',accent:'#1a6a8a',asset:'sea',boxColors:['#cfe8f7','#ffe3c2','#d8f3f0','#ffd9d2','#c2dcf5','#fff0d8','#d2ecd8','#ffe9a8','#f3d9f3','#d8e2ea','#b8e6f7','#e2d4f5'],dolls:mkDolls([
+  ['章鱼船长','#e86a8a',138,'挺压手',''],['海马信使','#f5a54b',82,'轻巧',''],['水母灯塔员','#cdb0ea',76,'轻飘飘',''],['珊瑚园丁','#ff8f7a',104,'稳稳的',''],['鲨鱼救生员','#6db3d6',128,'有点分量',''],['贝壳收藏家','#ffb7c9',96,'不轻不重','',0,0,1],['海龟导航员','#6fae7a',146,'沉甸甸',''],['电鳗电工','#f5c542',118,'有点分量',''],['珍珠潜水员','#e8d8f0',112,'有点分量',''],['沉船考古员','#b08a5a',134,'挺压手',''],['深海发光鲸','#4fd0e8',174,'最沉','',1,1],['巨型乌贼王','#9a5ad0',152,'沉甸甸','',1]])},
+ {id:'mecha',name:'机甲维修站系列',short:'机甲维修站',tab:'机甲',accent:'#d97a2a',asset:'mech',boxColors:['#ffe3c2','#e2e2e8','#d8f5e2','#fff3b0','#e8e0d8','#ffd9ec','#d2e4ff','#e6f2d8','#ffe9d8','#e2dcf5','#ffd8a8','#d8ecff'],dolls:mkDolls([
+  ['扳手小工','#f08a3d',124,'有点分量',''],['焊接学徒','#5a8ad0',116,'有点分量',''],['巡检无人机','#8fd0c2',72,'最轻',''],['充电宝机器人','#f5c542',108,'稳稳的',''],['螺丝收藏家','#9aa8b8',132,'挺压手',''],['喷漆师傅','#ff8fc7',98,'不轻不重',''],['履带搬运工','#6fae7a',152,'沉甸甸',''],['信号塔守卫','#7ab8e8',126,'有点分量',''],['电池医生','#e85a5a',112,'有点分量',''],['零件分类员','#b8a8e8',138,'挺压手',''],['核心反应堆','#4fd0e8',176,'最沉','',1,1],['合体机甲','#d94f5c',158,'沉甸甸','',1]])},
+ {id:'star',name:'星际邮差系列',short:'星际邮差',tab:'星际',accent:'#6a4fd0',asset:'star',boxColors:['#e2dcf5','#ffd9d2','#ffe9a8','#d8ecff','#3a2a5a','#f3d9f3','#e8e2da','#d2dcf5','#d8f5dc','#e2e6f7','#2a3a6a','#ffe3f0'],dolls:mkDolls([
+  ['月球邮差','#b8c8e8',96,'不轻不重',''],['火星快递员','#e86a4b',118,'有点分量',''],['土星环分拣员','#e8c88a',108,'稳稳的',''],['彗星速递员','#7ad0e8',78,'轻飘飘','',0,0,1],['黑洞退件员','#4a3a7a',142,'挺压手',''],['星云打包员','#ff9ad8',92,'不轻不重',''],['陨石收藏家','#8a7a6a',148,'沉甸甸',''],['银河导航员','#6a7ad0',116,'有点分量',''],['外星收件人','#7fd88a',88,'轻巧',''],['空间站站长','#d8dee8',124,'有点分量',''],['宇宙邮局局长','#f5c542',172,'最沉','',1,1],['超新星信使','#ff7a5c',128,'有点分量','',1]])},
+ {id:'circus',name:'复古马戏团系列',short:'复古马戏团',tab:'马戏',accent:'#a02a3a',asset:'circ',boxColors:['#f7d9dc','#ffe9d8','#fff3b0','#f3e2c7','#e8eef7','#f9dcc9','#ffd9d9','#e2dcf5','#fff0d8','#f7e3c3','#f3d2e8','#f7e7b8'],dolls:mkDolls([
+  ['小丑魔术师','#e85a7a',98,'不轻不重','',0,0,1],['空中飞人','#7ab8e8',82,'轻巧',''],['独轮车手','#f5a54b',116,'有点分量',''],['驯狮员','#c98a4b',134,'挺压手',''],['吞剑艺人','#9aa8b8',108,'稳稳的',''],['走钢丝者','#cdb0ea',76,'轻飘飘',''],['大力士','#d94f5c',156,'沉甸甸',''],['占卜师','#7a5ad0',112,'有点分量',''],['售票员','#6fae7a',104,'稳稳的',''],['鼓手','#e8b84b',122,'有点分量','',0,0,1],['空中秋千双子','#ff8fc7',168,'最沉','',1,1],['马戏团长','#a02a3a',138,'挺压手','',1]])},
+ {id:'ghost',name:'幽灵旅馆系列',short:'幽灵旅馆',tab:'幽灵',accent:'#7a8ad0',asset:'ghost',boxColors:['#e2e6f7','#d8ecff','#f3e2f7','#e8f2e8','#e2dcf5','#e8e2da','#d8e6ea','#d8f5dc','#e6e8f0','#ffe9d8','#d2dcf7','#f3d9e8'],dolls:mkDolls([
+  ['前台幽灵','#a8c8e8',84,'轻巧','',0,0,1],['行李员幽灵','#b8a8d8',118,'有点分量',''],['客房清洁员','#a8d8c8',92,'不轻不重',''],['餐厅侍者','#d8c8a8',98,'不轻不重',''],['电梯员','#c8b8e8',126,'有点分量',''],['钢琴师幽灵','#8a9ac8',138,'挺压手',''],['图书管理员','#b8c8a8',112,'有点分量',''],['花园园丁','#a8d8a8',96,'不轻不重',''],['夜班保安','#7a8ab8',122,'有点分量',''],['客人幽灵','#d8b8c8',116,'有点分量',''],['阁楼小幽灵','#c8e8f7',170,'最沉','',1,1],['旅馆老板娘','#c98ab8',134,'挺压手','',1]])},
 ];
 export const ACTIVE_SERIES=SERIES.filter(x=>!x.soon);
 export const DOLLS=ACTIVE_SERIES[0].dolls;
@@ -66,7 +74,7 @@ export function getImage(name, onLoad) {
   if (rec) { imgCache.delete(name); imgCache.set(name, rec); return rec.ready ? rec.img : null; }
   rec = { img: null, ready: false };
   imgCache.set(name, rec);
-  if (imgCache.size > 20) { const k = imgCache.keys().next().value; const old = imgCache.get(k); if (old && old.img) old.img.src = ''; imgCache.delete(k); }
+  if (imgCache.size > 24) { const k = imgCache.keys().next().value; const old = imgCache.get(k); if (old && old.img) old.img.src = ''; imgCache.delete(k); }
   try {
     const im = new Image();
     im.onload = () => { rec.ready = true; if (onLoad) onLoad(); };
@@ -79,12 +87,13 @@ export function getImage(name, onLoad) {
 export function preloadImages(names, onLoad) { names.forEach(n => getImage(n, onLoad)); }
 export function dollImg(series, id, onLoad) { if(typeof series==='number'){onLoad=id;id=series;series=ACTIVE_SERIES[0];} return getImage(series.asset + String(id).padStart(2,'0'), onLoad); }
 // 透明底玩偶抠图（GrabCut 离线生成），揭晓页只转玩偶本身、不转卡片
-export function dollCutImg(series, id, onLoad) { return getImage(series.asset + String(id).padStart(2,'0') + '-cut.png', onLoad); }
-// 三视图旋转小样：暗夜女王(cool11)六角度透明图，拖动按角度交叉插值；其余款返回null走原转面
-export const TURNTABLE_ANGLES = [0, 45, 90, 180, 270, 315];
+export function dollCutImg(series, id, onLoad) { return getImage(series.asset + String(id).padStart(2,'0') + '-v0.png', onLoad); }
+// 三视图8角度旋转：全部120款每45°一张透明图，拖动按角度交叉插值
+export const TURNTABLE_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
 export function dollTurntableImgs(series, id, onLoad) {
-  if (!series || series.id !== 'cool' || id !== 11) return null;
-  return TURNTABLE_ANGLES.map(a => getImage('cool11-v' + a + '.png', onLoad));
+  if (!series || !series.asset) return null;
+  const base = series.asset + String(id).padStart(2, '0');
+  return TURNTABLE_ANGLES.map(a => getImage(base + '-v' + a + '.png', onLoad));
 }
 
 // 音频：全部包内预制 MP3

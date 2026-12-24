@@ -129,7 +129,7 @@ export function createScene() {
     app.store.audio.startBgm(); app.store.audio.sfx('click'); app.vibrate();
     dollImg(ser(), current.id, () => app && app.invalidate());
     dollCutImg(ser(), current.id, () => app && app.invalidate());
-    dollTurntableImgs(ser(), current.id, () => app && app.invalidate()); // 三视图小样预加载
+    dollTurntableImgs(ser(), current.id, () => app && app.invalidate()); // 8角度预加载
   }
   function doShake() {
     if (!current || (phase !== 'picked' && phase !== 'ready-tear')) return;
@@ -411,7 +411,7 @@ export function createScene() {
           if ((phase === 'picked' || phase === 'ready-tear') && p.y > L.bigCy - 300 && p.y < L.bigCy + 300) doShake();
           app.invalidate(); return;
         }
-        if (b === 'album' && inRect(p, L.albumBtn)) { overlay = 'album'; app.store.audio.sfx('click'); ser().dolls.forEach(d => { if (app.store.countOf(ser().id,d.id) > 0) { dollImg(ser(), d.id, () => app && app.invalidate()); dollCutImg(ser(), d.id, () => app && app.invalidate()); dollTurntableImgs(ser(), d.id, () => app && app.invalidate()); } }); }
+        if (b === 'album' && inRect(p, L.albumBtn)) { overlay = 'album'; app.store.audio.sfx('click'); ser().dolls.forEach(d => { if (app.store.countOf(ser().id,d.id) > 0) { dollImg(ser(), d.id, () => app && app.invalidate()); dollCutImg(ser(), d.id, () => app && app.invalidate()); } }); }
         else if (b === 'prob' && inRect(p, L.probBtn)) { overlay = 'prob'; app.store.audio.sfx('click'); }
         else if (b === 'music' && inRect(p, L.musicBtn)) app.store.audio.toggleMusic();
         else if (b === 'back' && inRect(p, L.backBtn)) { if (review) closeReview(); else { phase = 'shelf'; sel = -1; current = null; app.store.audio.sfx('click'); } }
@@ -458,14 +458,14 @@ export function createScene() {
       ctx.fillText('抽盲盒', cx, L.box.top + 124);
       ctx.fillStyle = '#8a5a44'; ctx.font = '700 29px ' + font;
       ctx.fillText(ser().name + ' · 已收集 ' + app.store.collected(ser()) + '/12 · 本套还剩 ' + remaining() + ' 盒', cx, L.box.top + 178);
-      // 系列切换条：3个已上线 + 4个预告占位
+      // 系列切换条：10个系列
       { const tw = 664 / SERIES.length;
         SERIES.forEach((x, i) => {
           const tx = 28 + i * tw, active = !x.soon && x.id === ser().id;
           ctx.fillStyle = active ? ser().accent : x.soon ? 'rgba(240,235,238,0.85)' : 'rgba(255,255,255,0.92)';
           rr(ctx, tx + 3, L.tabsY, tw - 6, 58, 26); ctx.fill();
           ctx.strokeStyle = active ? ser().accent : '#e8c4d2'; ctx.lineWidth = 3; rr(ctx, tx + 3, L.tabsY, tw - 6, 58, 26); ctx.stroke();
-          ctx.fillStyle = active ? '#fff' : x.soon ? '#b8a8b0' : '#8a5a44'; ctx.font = '900 ' + (SERIES.length > 7 ? 21 : 25) + 'px ' + font;
+          ctx.fillStyle = active ? '#fff' : x.soon ? '#b8a8b0' : '#8a5a44'; ctx.font = '900 ' + (SERIES.length > 9 ? 19 : SERIES.length > 7 ? 21 : 25) + 'px ' + font;
           ctx.fillText(x.tab, tx + tw / 2, L.tabsY + (x.soon ? 21 : 29));
           if (x.soon) { ctx.font = '700 18px ' + font; ctx.fillText('敬请期待', tx + tw / 2, L.tabsY + 44); }
         }); }
@@ -644,7 +644,7 @@ export function createScene() {
         ctx.textAlign = 'center';
         ctx.fillStyle = 'rgba(255,255,255,0.88)'; rr(ctx, cx - 300, R.hintY, 600, R.hintH, 22); ctx.fill();
         ctx.fillStyle = '#d94f73'; ctx.font = '700 25px ' + font;
-        ctx.fillText(ttReady ? '三视图旋转小样 · 拖动玩偶360° · 双指/滚轮缩放' : '拖动玩偶旋转360° · 双指/滚轮缩放 · 双击复位', cx, R.hintY + R.hintH / 2);
+        ctx.fillText(ttReady ? '拖动玩偶360°旋转 · 双指/滚轮缩放 · 双击复位' : '拖动玩偶旋转360° · 双指/滚轮缩放 · 双击复位', cx, R.hintY + R.hintH / 2);
       }
 
       // 返回按钮（选盒后）
