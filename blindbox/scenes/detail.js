@@ -1,6 +1,6 @@
 // Detail：整套12盒陈列选盒 → 摇晃听声辨重量 → 撕开顶部开口 → 玩偶+对应卡片揭晓
 // 形式借鉴潮玩盲盒整盒陈列/盒面/收藏卡/隐藏款，形象与品牌均为原创「潮玩小屋·甜梦派对系列」
-import { SERIES, ACTIVE_SERIES, shuffledSet, getImage, preloadImages, dollImg, dollCutImg, rr, drawCover, drawStar, STAR_COLORS } from '../game.js';
+import { SERIES, ACTIVE_SERIES, shuffledSet, getImage, preloadImages, dollImg, dollCutImg, dollTurntableImgs, TURNTABLE_ANGLES, rr, drawCover, drawStar, STAR_COLORS } from '../game.js';
 
 const SET_KEY = 'blindbox-set-v2';
 
@@ -95,6 +95,7 @@ export function createScene() {
     app.store.audio.startBgm(); app.store.audio.sfx('click'); app.vibrate();
     dollImg(ser(), current.id, () => app && app.invalidate());
     dollCutImg(ser(), current.id, () => app && app.invalidate());
+    dollTurntableImgs(ser(), current.id, () => app && app.invalidate()); // 三视图小样预加载
   }
   function doShake() {
     if (!current || (phase !== 'picked' && phase !== 'ready-tear')) return;
@@ -506,25 +507,52 @@ export function createScene() {
         }
         ctx.fillStyle = '#d94f73'; ctx.beginPath(); ctx.arc(Math.sin(rad) * 168, -Math.cos(rad) * 27, 8, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
-        // 侧面厚度：转到90°/270°时玩偶收成一条带厚度的侧影
-        const thick = 30 * Math.abs(sinA) * rotZoom;
-        if (thick > 3) {
-          const eg = ctx.createLinearGradient(ccx - thick / 2, 0, ccx + thick / 2, 0);
-          eg.addColorStop(0, current.rare ? '#c9a227' : shade(current.color, -0.25));
-          eg.addColorStop(0.5, '#fff0f5');
-          eg.addColorStop(1, current.rare ? '#8a6a14' : shade(current.color, -0.45));
-          ctx.fillStyle = eg;
-          rr(ctx, ccx - thick / 2, ccy - dh * rotZoom * 0.44, thick, dh * rotZoom * 0.88, thick / 2); ctx.fill();
+        // 三视图小样（暗夜女王）：六角度图按拖动角度交叉插值，侧面是真侧影不再压成一条线
+        const tt = dollTurntableImgs(ser(), current.id, () => app && app.invalidate());
+        const ttReady = tt && tt.every(x => x);
+        if (ttReady) {
+          let si = TURNTABLE_ANGLES.length - 1;
+          for (let i = 0; i < TURNTABLE_ANGLES.length; i++) {
+            const a0 = TURNTABLE_ANGLES[i], a1 = i + 1 < TURNTABLE_ANGLES.length ? TURNTABLE_ANGLES[i + 1] : 360;
+            if (ang >= a0 && ang < a1) { si = i; break; }
+          }
+          const a0 = TURNTABLE_ANGLES[si], a1 = si + 1 < TURNTABLE_ANGLES.length ? TURNTABLE_ANGLES[si + 1] : 360;
+          const segT = Math.max(0, Math.min(1, (ang - a0) / (a1 - a0)));
+          const easeT = segT * segT * (3 - 2 * segT);
+          // 段中轻微横向挤压+位移，模拟转面透视，减交叉淡化重影
+          const squeeze = 1 - 0.16 * Math.sin(Math.PI * segT);
+          ctx.save();
+          ctx.translate(ccx, ccy);
+          ctx.transform(squeeze * rotZoom, rotTilt * 0.004 * rotZoom, 0, rotZoom, 0, 0);
+          ctx.shadowColor = 'rgba(160,80,100,0.35)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 12;
+          ctx.globalAlpha = 1;
+          ctx.drawImage(tt[si], -dw / 2, -dh / 2, dw, dh);
+          if (segT > 0.01) {
+            ctx.globalAlpha = easeT;
+            ctx.drawImage(tt[(si + 1) % tt.length], -dw / 2, -dh / 2, dw, dh);
+          }
+          ctx.restore();
+        } else {
+          // 侧面厚度：转到90°/270°时玩偶收成一条带厚度的侧影
+          const thick = 30 * Math.abs(sinA) * rotZoom;
+          if (thick > 3) {
+            const eg = ctx.createLinearGradient(ccx - thick / 2, 0, ccx + thick / 2, 0);
+            eg.addColorStop(0, current.rare ? '#c9a227' : shade(current.color, -0.25));
+            eg.addColorStop(0.5, '#fff0f5');
+            eg.addColorStop(1, current.rare ? '#8a6a14' : shade(current.color, -0.45));
+            ctx.fillStyle = eg;
+            rr(ctx, ccx - thick / 2, ccy - dh * rotZoom * 0.44, thick, dh * rotZoom * 0.88, thick / 2); ctx.fill();
+          }
+          // 玩偶本身转面：无边框无底卡，正面原图/背面压暗镜像
+          ctx.save();
+          ctx.translate(ccx, ccy);
+          ctx.transform(cosA * rotZoom, rotTilt * 0.004 * rotZoom, 0, rotZoom * (1 - Math.abs(sinA) * 0.03), 0, 0);
+          ctx.shadowColor = 'rgba(160,80,100,0.35)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 12;
+          const dollSrc = front ? cut : dollBackImg(cut, ser().id + ':' + current.id);
+          if (dollSrc) ctx.drawImage(dollSrc, -dw / 2, -dh / 2, dw, dh);
+          else if (img) drawCover(ctx, img, -dw / 2, -dh / 2, dw, dh);
+          ctx.restore();
         }
-        // 玩偶本身转面：无边框无底卡，正面原图/背面压暗镜像
-        ctx.save();
-        ctx.translate(ccx, ccy);
-        ctx.transform(cosA * rotZoom, rotTilt * 0.004 * rotZoom, 0, rotZoom * (1 - Math.abs(sinA) * 0.03), 0, 0);
-        ctx.shadowColor = 'rgba(160,80,100,0.35)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 12;
-        const dollSrc = front ? cut : dollBackImg(cut, ser().id + ':' + current.id);
-        if (dollSrc) ctx.drawImage(dollSrc, -dw / 2, -dh / 2, dw, dh);
-        else if (img) drawCover(ctx, img, -dw / 2, -dh / 2, dw, dh);
-        ctx.restore();
         ctx.fillStyle = '#b07a63'; ctx.font = '700 24px ' + font; ctx.textAlign = 'center';
         ctx.fillText(Math.round(ang) + '°', ccx + 216, footY + 2);
         for (const s of stars) drawStar(ctx, s.x, s.y, s.r, s.c, s.rot, 0.9);
@@ -555,7 +583,7 @@ export function createScene() {
         ctx.textAlign = 'center';
         ctx.fillStyle = 'rgba(255,255,255,0.88)'; rr(ctx, cx - 300, R.hintY, 600, R.hintH, 22); ctx.fill();
         ctx.fillStyle = '#d94f73'; ctx.font = '700 25px ' + font;
-        ctx.fillText('拖动玩偶旋转360° · 双指/滚轮缩放 · 双击复位', cx, R.hintY + R.hintH / 2);
+        ctx.fillText(ttReady ? '三视图旋转小样 · 拖动玩偶360° · 双指/滚轮缩放' : '拖动玩偶旋转360° · 双指/滚轮缩放 · 双击复位', cx, R.hintY + R.hintH / 2);
       }
 
       // 返回按钮（选盒后）

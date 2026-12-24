@@ -80,6 +80,12 @@ export function preloadImages(names, onLoad) { names.forEach(n => getImage(n, on
 export function dollImg(series, id, onLoad) { if(typeof series==='number'){onLoad=id;id=series;series=ACTIVE_SERIES[0];} return getImage(series.asset + String(id).padStart(2,'0'), onLoad); }
 // 透明底玩偶抠图（GrabCut 离线生成），揭晓页只转玩偶本身、不转卡片
 export function dollCutImg(series, id, onLoad) { return getImage(series.asset + String(id).padStart(2,'0') + '-cut.png', onLoad); }
+// 三视图旋转小样：暗夜女王(cool11)六角度透明图，拖动按角度交叉插值；其余款返回null走原转面
+export const TURNTABLE_ANGLES = [0, 45, 90, 180, 270, 315];
+export function dollTurntableImgs(series, id, onLoad) {
+  if (!series || series.id !== 'cool' || id !== 11) return null;
+  return TURNTABLE_ANGLES.map(a => getImage('cool11-v' + a + '.png', onLoad));
+}
 
 // 音频：全部包内预制 MP3
 export function createAudio(store) {
