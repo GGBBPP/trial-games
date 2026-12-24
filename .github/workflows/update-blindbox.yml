@@ -10,10 +10,13 @@ jobs:
       - name: Replace blindbox directory
         run: |
           set -eu
+          if [ ! -f blindbox-trial.zip ]; then
+            curl -fL -o blindbox-trial.zip https://github.com/GGBBPP/trial-games/releases/download/upload-temp/blindbox-trial.zip
+          fi
+          ls -lh blindbox-trial.zip
           mkdir -p /tmp/bb
           unzip -q -o blindbox-trial.zip -d /tmp/bb
           rm -rf /tmp/bb/__MACOSX /tmp/bb/.git
-          find /tmp/bb -maxdepth 2 | sort
           src=/tmp/bb
           if [ ! -f "$src/index.html" ]; then
             if [ -f /tmp/bb/blindbox/index.html ]; then
