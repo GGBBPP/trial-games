@@ -67,33 +67,37 @@ export function createStore(onRestore) {
   };
 }
 
-// 图片 LRU 上限16，防内存涨
+// 图片缓存：上限32。旧版上限24且淘汰时清src，会把正在加载的8角度图取消掉，
+// 造成揭晓页加载不全；现在不清src、失败可重试、只按需加载当前角度及相邻角度。
 const imgCache = new Map();
 export function getImage(name, onLoad) {
   let rec = imgCache.get(name);
-  if (rec) { imgCache.delete(name); imgCache.set(name, rec); return rec.ready ? rec.img : null; }
-  rec = { img: null, ready: false };
+  if (rec && rec.failed) { imgCache.delete(name); rec = null; }
+  if (rec) { imgCache.delete(name); imgCache.set(name, rec); if (rec.ready) return rec.img; if (onLoad) rec.waiters.push(onLoad); return null; }
+  rec = { img: null, ready: false, failed: false, waiters: onLoad ? [onLoad] : [] };
   imgCache.set(name, rec);
-  if (imgCache.size > 24) { const k = imgCache.keys().next().value; const old = imgCache.get(k); if (old && old.img) old.img.src = ''; imgCache.delete(k); }
+  if (imgCache.size > 32) { const k = imgCache.keys().next().value; if (k !== name) imgCache.delete(k); }
   try {
     const im = new Image();
-    im.onload = () => { rec.ready = true; if (onLoad) onLoad(); };
-    im.onerror = () => { rec.ready = false; };
+    im.onload = () => { rec.ready = true; const w = rec.waiters; rec.waiters = []; w.forEach(fn => { try { fn(); } catch (e) {} }); };
+    im.onerror = () => { rec.failed = true; rec.waiters = []; };
     im.src = 'assets/' + name + (name.indexOf('.') >= 0 ? '' : '.jpg');
     rec.img = im;
-  } catch (e) {}
+  } catch (e) { rec.failed = true; }
   return null;
 }
 export function preloadImages(names, onLoad) { names.forEach(n => getImage(n, onLoad)); }
 export function dollImg(series, id, onLoad) { if(typeof series==='number'){onLoad=id;id=series;series=ACTIVE_SERIES[0];} return getImage(series.asset + String(id).padStart(2,'0'), onLoad); }
-// 透明底玩偶抠图（GrabCut 离线生成），揭晓页只转玩偶本身、不转卡片
-export function dollCutImg(series, id, onLoad) { return getImage(series.asset + String(id).padStart(2,'0') + '-v0.png', onLoad); }
-// 三视图8角度旋转：全部120款每45°一张透明图，拖动按角度交叉插值
-export const TURNTABLE_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
-export function dollTurntableImgs(series, id, onLoad) {
+// 收藏卡8角度完整画面图（不抠图）：每45°一张完整卡图，拖动卡片时按扇区切换，
+// 不做透明图交叉淡化，避免穿模重影；当前角度未加载完时用正面图占位，永不空白。
+export const CARD_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
+export function dollCardImg(series, id, angle, onLoad) {
   if (!series || !series.asset) return null;
-  const base = series.asset + String(id).padStart(2, '0');
-  return TURNTABLE_ANGLES.map(a => getImage(base + '-v' + a + '.png', onLoad));
+  return getImage(series.asset + String(id).padStart(2, '0') + '-a' + angle + '.jpg', onLoad);
+}
+export function preloadCardAngles(series, id, onLoad) {
+  // 先正面与相邻两角度（立刻能转），其余随后预加载
+  [0, 45, 315, 90, 270, 135, 225, 180].forEach(a => dollCardImg(series, id, a, onLoad));
 }
 
 // 音频：全部包内预制 MP3

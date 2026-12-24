@@ -1,6 +1,6 @@
-// Detail：整套12盒陈列选盒 → 摇晃听声辨重量 → 撕开顶部开口 → 玩偶+对应卡片揭晓
+// Detail：整套12盒陈列选盒 → 摇晃听声辨重量 → 撕开顶部开口 → 精致收藏卡揭晓（8角度完整画面，不抠图）
 // 形式借鉴潮玩盲盒整盒陈列/盒面/收藏卡/隐藏款，形象与品牌均为原创「潮玩小屋·甜梦派对系列」
-import { SERIES, ACTIVE_SERIES, shuffledSet, getImage, preloadImages, dollImg, dollCutImg, dollTurntableImgs, TURNTABLE_ANGLES, rr, drawCover, drawStar, STAR_COLORS } from '../game.js';
+import { SERIES, ACTIVE_SERIES, shuffledSet, getImage, preloadImages, dollImg, dollCardImg, preloadCardAngles, CARD_ANGLES, rr, drawCover, drawStar, STAR_COLORS } from '../game.js';
 
 const SET_KEY = 'blindbox-set-v2';
 
@@ -13,11 +13,11 @@ export function createScene() {
   let order = shuffledSet(ACTIVE_SERIES[0]), opened = Array(12).fill(false), sel = -1, current = null, isNew = false;
   let heard = false, tearProgress = 0, tearDrag = null, shakeDrag = null, lastShakeAt = -9, revealed = false, shakePulsed = false;
   const stars = [];
-  // 揭晓360旋转查看：只转透明底玩偶本身（卡片固定下方不转）+惯性+闲置慢转+双指缩放+双击复位
+  // 揭晓收藏卡旋转：拖动整张卡，8个角度完整画面按扇区切换（不抠图、不交叉淡化，无穿模）+惯性+闲置慢转+双指缩放+双击复位
   let rotAngle = 0, rotVel = 0, rotZoom = 1, rotTilt = 0, rotDrag = null, lastRotAt = -9, lastTapAt = -9;
   const rotPointers = new Map(); let pinchDist = 0;
   function resetRot() { rotAngle = 0; rotVel = 0; rotZoom = 1; rotTilt = 0; rotDrag = null; rotPointers.clear(); }
-  // 重看模式：图鉴已收集 / 货架已拆盒位点开，复用揭晓页大图360旋转；
+  // 重看模式：图鉴已收集 / 货架已拆盒位点开，复用揭晓页收藏卡旋转；
   // 不重复计数、不改已拆进度，返回时恢复进入前的状态（货架/图鉴/原揭晓页）
   let review = null; // {backTo:'album'|'shelf', phase, phaseT, sel, current, isNew, heard, tearProgress, revealed}
   function albumLayout(L) {
@@ -37,8 +37,7 @@ export function createScene() {
     overlay = null; pressBtn = null; stars.length = 0; resetRot(); lastRotAt = t;
     app.store.audio.startBgm(); app.store.audio.sfx('click'); app.vibrate(1);
     dollImg(ser(), doll.id, () => app && app.invalidate());
-    dollCutImg(ser(), doll.id, () => app && app.invalidate());
-    dollTurntableImgs(ser(), doll.id, () => app && app.invalidate());
+    preloadCardAngles(ser(), doll.id, () => app && app.invalidate());
     if (doll.rare) spawnStars(50, layout().cx, revealLayout(layout()).ccy - 60);
   }
   function closeReview() {
@@ -51,32 +50,16 @@ export function createScene() {
     app.store.audio.sfx('click');
   }
 
-  // 揭晓页布局：上方玩偶独立转面区，下方收藏卡固定不动
+  // 揭晓页布局：一张大收藏卡居中（卡面含名字牌），下方提示条
   function revealLayout(L) {
-    const top = L.tabsY + 66, bottom = L.btnY - 14;
-    const cardH = 152, hintH = 44;
-    let dollH = bottom - top - cardH - hintH - 92;
-    dollH = Math.max(320, Math.min(560, dollH));
-    const dollW = dollH * 2 / 3, ccy = top + dollH / 2;
-    const headlineY = top + dollH + 34, cardY = headlineY + 28, hintY = cardY + cardH + 14;
-    return { top, dollH, dollW, ccy, headlineY, cardY, cardH, hintY, hintH,
-      dollHit: { x: L.cx - 290, y: top - 12, w: 580, h: dollH + 36 } };
-  }
-  // 背面玩偶：抠图压暗成背面观感（离线缓存一张，失败则用原图）
-  const backCache = new Map();
-  function dollBackImg(img, key) {
-    if (!img) return null;
-    if (backCache.has(key)) return backCache.get(key);
-    let out = img;
-    try {
-      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-      const g = c.getContext('2d'); g.drawImage(img, 0, 0);
-      g.globalCompositeOperation = 'source-atop';
-      g.fillStyle = 'rgba(46,26,52,0.52)'; g.fillRect(0, 0, c.width, c.height);
-      out = c;
-    } catch (e) {}
-    if (backCache.size > 4) backCache.clear();
-    backCache.set(key, out); return out;
+    const top = L.tabsY + 58, bottom = L.btnY - 16, hintH = 44;
+    let cardH = Math.min(736, bottom - top - hintH - 78);
+    cardH = Math.max(400, cardH);
+    const cardW = cardH * 2 / 3;
+    const headlineY = top + 26, cardTop = top + 54, ccy = cardTop + cardH / 2;
+    const hintY = cardTop + cardH + 14;
+    return { top, cardH, cardW, cardTop, ccy, headlineY, hintY, hintH,
+      dollHit: { x: L.cx - cardW / 2 - 70, y: cardTop - 16, w: cardW + 140, h: cardH + 32 } };
   }
 
   function persistSet() { try { localStorage.setItem(SET_KEY + '-' + ser().id, JSON.stringify({ order, opened })); localStorage.setItem('blindbox-series', ser().id); } catch (e) {} }
@@ -128,8 +111,7 @@ export function createScene() {
     phase = 'picked'; phaseT = 0; stars.length = 0; resetRot();
     app.store.audio.startBgm(); app.store.audio.sfx('click'); app.vibrate();
     dollImg(ser(), current.id, () => app && app.invalidate());
-    dollCutImg(ser(), current.id, () => app && app.invalidate());
-    dollTurntableImgs(ser(), current.id, () => app && app.invalidate()); // 8角度预加载
+    preloadCardAngles(ser(), current.id, () => app && app.invalidate()); // 8角度卡图预加载
   }
   function doShake() {
     if (!current || (phase !== 'picked' && phase !== 'ready-tear')) return;
@@ -304,7 +286,7 @@ export function createScene() {
         phaseT += dt;
         if (!rotDrag && rotPointers.size === 0) {
           if (Math.abs(rotVel) > 4) { rotAngle += rotVel * dt; rotVel *= Math.exp(-2.2 * dt); }
-          else if (t - lastRotAt > 2.5) rotAngle += 16 * dt; // 闲置展台慢转
+          else if (t - lastRotAt > 2.5) rotAngle += 11 * dt; // 闲置卡片慢转
         }
         for (const s of stars) {
           s.y += s.v * dt; s.x += Math.sin(t * 2 + s.sway) * 22 * dt; s.rot += s.vr * dt;
@@ -327,7 +309,7 @@ export function createScene() {
             const b = pressBtn; pressBtn = null;
             if (hit >= 0 && b === 'albumCell' + hit) {
               const d = ser().dolls[hit];
-              // 已收集可点开大图旋转；未收集保持问号神秘感，点了不关闭也不剧透
+              // 已收集可点开收藏卡旋转；未收集保持问号神秘感，点了不关闭也不剧透
               if (app.store.countOf(ser().id, d.id) > 0) openReview(d, 'album');
               else app.store.audio.sfx('click');
             } else if (hit < 0 && !b) { overlay = null; app.store.audio.sfx('click'); }
@@ -367,7 +349,7 @@ export function createScene() {
           rotPointers.set(e.pointerId, { x: p.x, y: p.y }); lastRotAt = t;
           if (rotPointers.size === 2) {
             const a = [...rotPointers.values()], d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
-            if (pinchDist > 0) rotZoom = Math.max(1, Math.min(2.4, rotZoom * d / pinchDist));
+            if (pinchDist > 0) rotZoom = Math.max(1, Math.min(1.8, rotZoom * d / pinchDist));
             pinchDist = d;
           } else if (rotDrag && e.pointerId === rotDrag.id) {
             const dx = p.x - rotDrag.x, dy = p.y - rotDrag.y;
@@ -411,7 +393,7 @@ export function createScene() {
           if ((phase === 'picked' || phase === 'ready-tear') && p.y > L.bigCy - 300 && p.y < L.bigCy + 300) doShake();
           app.invalidate(); return;
         }
-        if (b === 'album' && inRect(p, L.albumBtn)) { overlay = 'album'; app.store.audio.sfx('click'); ser().dolls.forEach(d => { if (app.store.countOf(ser().id,d.id) > 0) { dollImg(ser(), d.id, () => app && app.invalidate()); dollCutImg(ser(), d.id, () => app && app.invalidate()); } }); }
+        if (b === 'album' && inRect(p, L.albumBtn)) { overlay = 'album'; app.store.audio.sfx('click'); ser().dolls.forEach(d => { if (app.store.countOf(ser().id,d.id) > 0) dollImg(ser(), d.id, () => app && app.invalidate()); }); }
         else if (b === 'prob' && inRect(p, L.probBtn)) { overlay = 'prob'; app.store.audio.sfx('click'); }
         else if (b === 'music' && inRect(p, L.musicBtn)) app.store.audio.toggleMusic();
         else if (b === 'back' && inRect(p, L.backBtn)) { if (review) closeReview(); else { phase = 'shelf'; sel = -1; current = null; app.store.audio.sfx('click'); } }
@@ -429,7 +411,7 @@ export function createScene() {
       if (!app || !app.box || phase !== 'reveal' || overlay) return false;
       const L = layout();
       if (!inRect(p, revealLayout(L).dollHit)) return false;
-      rotZoom = Math.max(1, Math.min(2.4, rotZoom * Math.exp(-(e.deltaY || 0) * 0.0015)));
+      rotZoom = Math.max(1, Math.min(1.8, rotZoom * Math.exp(-(e.deltaY || 0) * 0.0015)));
       rotVel = 0; lastRotAt = t; app.invalidate(); return true;
     },
     render(ctx) {
@@ -485,7 +467,7 @@ export function createScene() {
             const d = ser().dolls[order[i] - 1];
             const img = dollImg(ser(), d.id, () => app && app.invalidate());
             if (img) drawCover(ctx, img, r.x + 34, r.y + 34, r.w - 68, r.h - 96);
-            // 已拆盒位可点开重看玩偶大图
+            // 已拆盒位可点开重看收藏卡
             ctx.fillStyle = 'rgba(255,255,255,0.94)'; rr(ctx, r.x + r.w - 76, r.y + 14, 58, 36, 18); ctx.fill();
             ctx.strokeStyle = '#ffb7c9'; ctx.lineWidth = 3; rr(ctx, r.x + r.w - 76, r.y + 14, 58, 36, 18); ctx.stroke();
             ctx.fillStyle = '#d94f73'; ctx.font = '900 23px ' + font;
@@ -538,113 +520,118 @@ export function createScene() {
           ctx.fillText('沿顶部开口滑动撕开 →', cx, L.bigCy - bh / 2 - 41);
         }
       } else {
-        // 揭晓：上方透明底玩偶独立360转面，下方收藏卡固定不转
+        // 揭晓：一张精致收藏卡，拖动旋转按45°扇区切换8个角度完整画面
+        // 不抠图、不交叉淡化：切换发生在卡面最窄处，无穿模重影；角度图未到先用正面图占位
         const R = revealLayout(L);
         const pop = Math.min(1, phaseT / 0.45), ease = 1 - Math.pow(1 - pop, 3);
-        const yOff = (1 - ease) * 160 + Math.sin(t * 2.2) * 5;
+        const yOff = (1 - ease) * 140 + Math.sin(t * 2.2) * 4;
         if (current.rare) {
-          const rg = ctx.createRadialGradient(cx, R.ccy, 20, cx, R.ccy, 400);
-          rg.addColorStop(0, 'rgba(255,215,90,0.75)'); rg.addColorStop(1, 'rgba(255,215,90,0)');
-          ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(cx, R.ccy, 400, 0, Math.PI * 2); ctx.fill();
+          const rg = ctx.createRadialGradient(cx, R.ccy, 20, cx, R.ccy, 430);
+          rg.addColorStop(0, 'rgba(255,215,90,0.80)'); rg.addColorStop(1, 'rgba(255,215,90,0)');
+          ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(cx, R.ccy, 430, 0, Math.PI * 2); ctx.fill();
         }
-        const img = dollImg(ser(), current.id, () => app && app.invalidate());
-        const cut = dollCutImg(ser(), current.id, () => app && app.invalidate());
-        const ang = ((rotAngle % 360) + 360) % 360, rad = ang * Math.PI / 180;
-        const cosA = Math.cos(rad), sinA = Math.sin(rad), front = cosA >= 0;
-        const dw = R.dollW, dh = R.dollH, ccx = cx, ccy = R.ccy + yOff;
-        const footY = R.top + R.dollH + 14;
-        // 展台转盘（固定，不随玩偶转面变形，只走刻度）
+        const ang = ((rotAngle % 360) + 360) % 360;
+        const idx = Math.round(ang / 45) % 8, cardAngle = CARD_ANGLES[idx];
+        const tSec = (((ang + 22.5) % 45) + 45) % 45 / 45; // 扇区内位置，0.5=正对该角度
+        const flipScale = 0.62 + 0.38 * Math.sin(Math.PI * tSec); // 切换点卡面最窄，像真卡转面
+        const cardImg = dollCardImg(ser(), current.id, cardAngle, () => app && app.invalidate());
+        // 预加载相邻角度，转过去立刻有图
+        dollCardImg(ser(), current.id, CARD_ANGLES[(idx + 1) % 8], () => app && app.invalidate());
+        dollCardImg(ser(), current.id, CARD_ANGLES[(idx + 7) % 8], () => app && app.invalidate());
+        const frontImg = dollImg(ser(), current.id, () => app && app.invalidate());
+        const img = cardImg || frontImg, loading = !cardImg;
+        const cw = R.cardW * rotZoom * (0.86 + 0.14 * ease), ch = R.cardH * rotZoom * (0.86 + 0.14 * ease);
+        const ccx = cx, ccy = R.ccy + yOff;
+        // 地面柔影（随卡面宽窄变化）
         for (let i = 3; i >= 1; i--) {
           ctx.fillStyle = 'rgba(140,70,90,' + (0.08 * i) + ')';
-          ctx.beginPath(); ctx.ellipse(ccx, footY + i * 3, (120 + i * 14) * (0.45 + 0.55 * Math.abs(cosA)) * rotZoom, 16 + i * 4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(ccx, R.cardTop + R.cardH + 18 + i * 3, cw * flipScale * (0.34 + i * 0.03), 13 + i * 4, 0, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.save(); ctx.translate(ccx, footY);
-        ctx.strokeStyle = current.rare ? 'rgba(201,162,39,0.7)' : 'rgba(217,79,115,0.45)'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.ellipse(0, 0, 168, 27, 0, 0, Math.PI * 2); ctx.stroke();
-        for (let i = 0; i < 12; i++) {
-          const a = i * Math.PI / 6 - rad;
-          ctx.fillStyle = 'rgba(217,79,115,0.5)';
-          ctx.beginPath(); ctx.arc(Math.cos(a) * 168, Math.sin(a) * 27, 4, 0, Math.PI * 2); ctx.fill();
+        for (const s of stars) drawStar(ctx, s.x, s.y, s.r, s.c, s.rot, 0.85);
+        // 卡体
+        ctx.save();
+        ctx.translate(ccx, ccy);
+        ctx.transform(flipScale, rotTilt * 0.0022, 0, 1, 0, 0);
+        ctx.rotate(Math.sin(ang * Math.PI / 180) * 0.012);
+        const x0 = -cw / 2, y0 = -ch / 2, rad = 38;
+        ctx.shadowColor = 'rgba(120,55,75,0.45)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 16;
+        const frame = ctx.createLinearGradient(x0, y0, x0 + cw, y0 + ch);
+        if (current.hidden) { frame.addColorStop(0, '#fff3c4'); frame.addColorStop(0.35, '#f5c542'); frame.addColorStop(0.62, '#b8860b'); frame.addColorStop(1, '#ffe9a8'); }
+        else if (current.rare) { frame.addColorStop(0, '#fff8e1'); frame.addColorStop(0.4, '#f0c75e'); frame.addColorStop(1, '#c9a227'); }
+        else { frame.addColorStop(0, '#ffffff'); frame.addColorStop(0.45, shade(ser().accent, 0.55)); frame.addColorStop(1, ser().accent); }
+        ctx.fillStyle = frame; rr(ctx, x0, y0, cw, ch, rad); ctx.fill();
+        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        // 卡面完整画面（抖音容器不支持clip：方图+粗圆角边框描边盖住四角）
+        const ix = x0 + 15, iy = y0 + 15, iw = cw - 30, ih = ch - 30;
+        if (img) drawCover(ctx, img, ix, iy, iw, ih);
+        else { ctx.fillStyle = '#fff0f5'; ctx.fillRect(ix, iy, iw, ih); }
+        // 全息流光：随旋转角度移动的斜面高光（稀有款带彩虹色散）
+        const sheenX = ix + iw * (0.5 + 0.62 * Math.sin(ang * Math.PI / 180));
+        const sheen = ctx.createLinearGradient(sheenX - iw * 0.34, iy, sheenX + iw * 0.34, iy + ih * 0.4);
+        sheen.addColorStop(0, 'rgba(255,255,255,0)');
+        sheen.addColorStop(0.42, current.rare ? 'rgba(255,190,230,0.20)' : 'rgba(255,255,255,0.16)');
+        sheen.addColorStop(0.5, 'rgba(255,255,255,0.42)');
+        sheen.addColorStop(0.58, current.rare ? 'rgba(170,220,255,0.20)' : 'rgba(255,255,255,0.16)');
+        sheen.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = sheen; ctx.fillRect(ix, iy, iw, ih);
+        // 底部渐隐承托名字牌
+        const fade = ctx.createLinearGradient(0, iy + ih - 190, 0, iy + ih);
+        fade.addColorStop(0, 'rgba(60,30,45,0)'); fade.addColorStop(1, 'rgba(60,30,45,0.34)');
+        ctx.fillStyle = fade; ctx.fillRect(ix, iy + ih - 190, iw, 190);
+        ctx.strokeStyle = frame; ctx.lineWidth = 32; rr(ctx, ix, iy, iw, ih, rad - 12); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 3; rr(ctx, ix + 17, iy + 17, iw - 34, ih - 34, rad - 26); ctx.stroke();
+        ctx.strokeStyle = current.rare ? 'rgba(138,106,20,0.65)' : 'rgba(160,80,100,0.35)'; ctx.lineWidth = 3; rr(ctx, x0 + 2, y0 + 2, cw - 4, ch - 4, rad - 2); ctx.stroke();
+        // 卡面转面时的侧边厚度
+        const edgeW = 12 * (1 - flipScale) / 0.38;
+        if (edgeW > 1.5) {
+          const eg = ctx.createLinearGradient(x0 + cw - edgeW, 0, x0 + cw, 0);
+          eg.addColorStop(0, 'rgba(120,70,90,0)'); eg.addColorStop(1, 'rgba(120,70,90,0.42)');
+          ctx.fillStyle = eg; rr(ctx, x0 + cw - edgeW, y0 + 10, edgeW, ch - 20, edgeW / 2); ctx.fill();
         }
-        ctx.fillStyle = '#d94f73'; ctx.beginPath(); ctx.arc(Math.sin(rad) * 168, -Math.cos(rad) * 27, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-        // 三视图小样（暗夜女王）：六角度图按拖动角度交叉插值，侧面是真侧影不再压成一条线
-        const tt = dollTurntableImgs(ser(), current.id, () => app && app.invalidate());
-        const ttReady = tt && tt.every(x => x);
-        if (ttReady) {
-          let si = TURNTABLE_ANGLES.length - 1;
-          for (let i = 0; i < TURNTABLE_ANGLES.length; i++) {
-            const a0 = TURNTABLE_ANGLES[i], a1 = i + 1 < TURNTABLE_ANGLES.length ? TURNTABLE_ANGLES[i + 1] : 360;
-            if (ang >= a0 && ang < a1) { si = i; break; }
-          }
-          const a0 = TURNTABLE_ANGLES[si], a1 = si + 1 < TURNTABLE_ANGLES.length ? TURNTABLE_ANGLES[si + 1] : 360;
-          const segT = Math.max(0, Math.min(1, (ang - a0) / (a1 - a0)));
-          const easeT = segT * segT * (3 - 2 * segT);
-          // 段中轻微横向挤压+位移，模拟转面透视，减交叉淡化重影
-          const squeeze = 1 - 0.16 * Math.sin(Math.PI * segT);
-          ctx.save();
-          ctx.translate(ccx, ccy);
-          ctx.transform(squeeze * rotZoom, rotTilt * 0.004 * rotZoom, 0, rotZoom, 0, 0);
-          ctx.shadowColor = 'rgba(160,80,100,0.35)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 12;
-          ctx.globalAlpha = 1;
-          ctx.drawImage(tt[si], -dw / 2, -dh / 2, dw, dh);
-          if (segT > 0.01) {
-            ctx.globalAlpha = easeT;
-            ctx.drawImage(tt[(si + 1) % tt.length], -dw / 2, -dh / 2, dw, dh);
-          }
-          ctx.restore();
-        } else {
-          // 侧面厚度：转到90°/270°时玩偶收成一条带厚度的侧影
-          const thick = 30 * Math.abs(sinA) * rotZoom;
-          if (thick > 3) {
-            const eg = ctx.createLinearGradient(ccx - thick / 2, 0, ccx + thick / 2, 0);
-            eg.addColorStop(0, current.rare ? '#c9a227' : shade(current.color, -0.25));
-            eg.addColorStop(0.5, '#fff0f5');
-            eg.addColorStop(1, current.rare ? '#8a6a14' : shade(current.color, -0.45));
-            ctx.fillStyle = eg;
-            rr(ctx, ccx - thick / 2, ccy - dh * rotZoom * 0.44, thick, dh * rotZoom * 0.88, thick / 2); ctx.fill();
-          }
-          // 玩偶本身转面：无边框无底卡，正面原图/背面压暗镜像
-          ctx.save();
-          ctx.translate(ccx, ccy);
-          ctx.transform(cosA * rotZoom, rotTilt * 0.004 * rotZoom, 0, rotZoom * (1 - Math.abs(sinA) * 0.03), 0, 0);
-          ctx.shadowColor = 'rgba(160,80,100,0.35)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 12;
-          const dollSrc = front ? cut : dollBackImg(cut, ser().id + ':' + current.id);
-          if (dollSrc) ctx.drawImage(dollSrc, -dw / 2, -dh / 2, dw, dh);
-          else if (img) drawCover(ctx, img, -dw / 2, -dh / 2, dw, dh);
-          ctx.restore();
+        // 编号与稀有度角标
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(255,255,255,0.94)'; rr(ctx, x0 + 30, y0 + 30, 118, 46, 23); ctx.fill();
+        ctx.strokeStyle = current.rare ? '#f5c542' : '#ffb7c9'; ctx.lineWidth = 3; rr(ctx, x0 + 30, y0 + 30, 118, 46, 23); ctx.stroke();
+        ctx.fillStyle = '#8a5a44'; ctx.font = '900 28px ' + font;
+        ctx.fillText('No.' + String(current.id).padStart(2, '0'), x0 + 89, y0 + 54);
+        const rarity = current.hidden ? '✦ 隐藏款' : current.rare ? '✦ 稀有款' : '常规款';
+        ctx.fillStyle = current.rare ? '#f5c542' : 'rgba(255,255,255,0.94)';
+        rr(ctx, x0 + cw - 168, y0 + 30, 138, 46, 23); ctx.fill();
+        ctx.fillStyle = current.rare ? '#6b4a00' : '#a97a63'; ctx.font = '900 27px ' + font;
+        ctx.fillText(rarity, x0 + cw - 99, y0 + 54);
+        if (loading) {
+          ctx.fillStyle = 'rgba(90,40,55,0.55)'; rr(ctx, -86, -26, 172, 52, 26); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = '700 26px ' + font;
+          ctx.fillText('角度图加载中…', 0, 1);
         }
-        ctx.fillStyle = '#b07a63'; ctx.font = '700 24px ' + font; ctx.textAlign = 'center';
-        ctx.fillText(Math.round(ang) + '°', ccx + 216, footY + 2);
-        for (const s of stars) drawStar(ctx, s.x, s.y, s.r, s.c, s.rot, 0.9);
-        // 名字（固定）
-        ctx.fillStyle = current.hidden ? '#b8860b' : '#d94f73'; ctx.font = '900 44px ' + font;
-        ctx.fillText((current.hidden ? '✦ 隐藏款！' : current.rare ? '✦ 稀有款！' : '') + current.name, cx, R.headlineY);
-        // 对应收藏卡：固定在下方，拖动玩偶时纹丝不动
-        const cardX = 90, cardW = 540;
-        ctx.fillStyle = 'rgba(160,80,100,0.22)'; rr(ctx, cardX + 6, R.cardY + 9, cardW, R.cardH, 28); ctx.fill();
-        ctx.fillStyle = current.rare ? '#fff8e1' : '#ffffff'; rr(ctx, cardX, R.cardY, cardW, R.cardH, 28); ctx.fill();
-        ctx.strokeStyle = current.rare ? '#f5c542' : '#ffb7c9'; ctx.lineWidth = current.rare ? 7 : 4;
-        rr(ctx, cardX, R.cardY, cardW, R.cardH, 28); ctx.stroke();
-        if (img) drawCover(ctx, img, cardX + 14, R.cardY + 14, 104, R.cardH - 28);
-        const tx = cardX + 142;
+        // 名字牌
+        const plateY = y0 + ch - 128;
+        ctx.fillStyle = current.rare ? 'rgba(255,248,225,0.96)' : 'rgba(255,255,255,0.96)';
+        rr(ctx, x0 + 30, plateY, cw - 60, 98, 26); ctx.fill();
+        ctx.strokeStyle = current.rare ? '#f5c542' : '#ffd3de'; ctx.lineWidth = 3; rr(ctx, x0 + 30, plateY, cw - 60, 98, 26); ctx.stroke();
         ctx.textAlign = 'left';
-        ctx.fillStyle = '#d94f73'; ctx.font = '900 27px ' + font;
-        ctx.fillText('No.' + String(current.id).padStart(2, '0') + ' · ' + (current.hidden ? '隐藏款' : current.rare ? '稀有款' : '常规款'), tx, R.cardY + 38);
-        ctx.fillStyle = '#6b4a3a'; ctx.font = '900 38px ' + font;
-        ctx.fillText(current.name, tx, R.cardY + 84);
+        ctx.fillStyle = current.hidden ? '#b8860b' : '#d94f73'; ctx.font = '900 42px ' + font;
+        ctx.fillText(current.name, x0 + 56, plateY + 36);
         ctx.fillStyle = '#a97a63'; ctx.font = '25px ' + font;
-        ctx.fillText(ser().name + ' · ' + current.weight + 'g', tx, R.cardY + 122);
+        ctx.fillText(ser().name + ' · ' + current.weight + 'g', x0 + 56, plateY + 74);
         ctx.textAlign = 'right';
         const cnt = app.store.countOf(ser().id, current.id) || 1;
-        ctx.fillStyle = isNew ? '#d94f73' : '#b07a63'; ctx.font = '700 26px ' + font;
-        ctx.fillText(isNew ? '新收集！' : '已拥有 ×' + cnt, cardX + cardW - 24, R.cardY + 38);
+        ctx.fillStyle = isNew ? '#d94f73' : '#b07a63'; ctx.font = '900 28px ' + font;
+        ctx.fillText(isNew ? '新收集！' : '已拥有 ×' + cnt, x0 + cw - 56, plateY + 36);
         ctx.fillStyle = '#b07a63'; ctx.font = '24px ' + font;
-        ctx.fillText(review ? '重看中 · 不重复计数' : '卡片已收入图鉴', cardX + cardW - 24, R.cardY + 122);
+        ctx.fillText(review ? '重看中' : '已收入图鉴', x0 + cw - 56, plateY + 74);
+        ctx.restore();
+        // 标题行 + 8角度指示点
         ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(255,255,255,0.88)'; rr(ctx, cx - 300, R.hintY, 600, R.hintH, 22); ctx.fill();
+        ctx.fillStyle = current.hidden ? '#b8860b' : '#d94f73'; ctx.font = '900 40px ' + font;
+        ctx.fillText(current.hidden ? '✦ 隐藏款揭晓！' : current.rare ? '✦ 稀有款揭晓！' : isNew ? '新卡入手！' : ser().short + '收藏卡', cx, R.headlineY);
+        for (let i = 0; i < 8; i++) {
+          ctx.fillStyle = i === idx ? '#d94f73' : 'rgba(217,79,115,0.28)';
+          ctx.beginPath(); ctx.arc(cx + (i - 3.5) * 26, R.hintY - 4, i === idx ? 7 : 5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(255,255,255,0.88)'; rr(ctx, cx - 312, R.hintY + 8, 624, R.hintH, 22); ctx.fill();
         ctx.fillStyle = '#d94f73'; ctx.font = '700 25px ' + font;
-        ctx.fillText(ttReady ? '拖动玩偶360°旋转 · 双指/滚轮缩放 · 双击复位' : '拖动玩偶旋转360° · 双指/滚轮缩放 · 双击复位', cx, R.hintY + R.hintH / 2);
+        ctx.fillText('拖动卡片旋转看8个角度 · 双指/滚轮缩放 · 双击复位', cx, R.hintY + 8 + R.hintH / 2);
       }
 
       // 返回按钮（选盒后）
@@ -702,7 +689,7 @@ export function createScene() {
         if (cnt > 0) {
           const img = dollImg(ser(), d.id, () => app && app.invalidate());
           if (img) drawCover(ctx, img, x + 8, y + 8, cw - 16, chh - 64);
-          // 已收集可点开大图360旋转重看
+          // 已收集可点开收藏卡旋转重看
           ctx.fillStyle = 'rgba(255,255,255,0.94)'; rr(ctx, x + cw - 68, y + 12, 56, 36, 18); ctx.fill();
           ctx.strokeStyle = '#ffb7c9'; ctx.lineWidth = 3; rr(ctx, x + cw - 68, y + 12, 56, 36, 18); ctx.stroke();
           ctx.fillStyle = '#d94f73'; ctx.font = '900 23px ' + font;
@@ -717,7 +704,7 @@ export function createScene() {
         }
       });
       ctx.fillStyle = '#b07a63'; ctx.font = '700 27px ' + font;
-      ctx.fillText('点已收集玩偶看大图旋转 · 点空白处关闭', 360, py + ph - 40);
+      ctx.fillText('点已收集卡片旋转看8个角度 · 点空白处关闭', 360, py + ph - 40);
     },
     drawProb(ctx, L, font) {
       ctx.fillStyle = 'rgba(90,40,55,0.55)'; ctx.fillRect(0, 0, 720, 1560);
