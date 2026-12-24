@@ -320,6 +320,10 @@ let enteringDetail = false;
   canvas.addEventListener(type, function (e) {
     const point = pointerToDesign(e);
     if (paused || !point) return;
+    // 拖动旋转/双指缩放：捕获指针，手指/鼠标滑出画布也不丢 move；阻止浏览器接管手势
+    if (type === 'pointerdown') { try { canvas.setPointerCapture(e.pointerId); } catch (err) {} }
+    if (type === 'pointerup' || type === 'pointercancel') { try { canvas.releasePointerCapture(e.pointerId); } catch (err) {} }
+    if (e.cancelable) e.preventDefault();
     if (loadFailed && wanted === 'detail' && box && type === 'pointerup' &&
         point.x >= box.left && point.x <= box.right && point.y >= box.bottom - MIN_HIT && point.y <= box.bottom) {
       loadFailed = false;
@@ -359,6 +363,12 @@ let enteringDetail = false;
     }
   });
 });
+// 桌面滚轮缩放（揭晓玩偶放大查看）
+canvas.addEventListener('wheel', function (e) {
+  const point = pointerToDesign(e);
+  if (paused || !point || !active || activeName !== wanted || typeof active.onWheel !== 'function') return;
+  if (active.onWheel(point, e)) e.preventDefault();
+}, { passive: false });
 window.addEventListener('resize', resize);
 let safeAreaSub = null;
 
