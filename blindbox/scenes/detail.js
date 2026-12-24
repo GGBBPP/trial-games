@@ -1,30 +1,32 @@
 // Detail：整套12盒陈列选盒 → 摇晃听声辨重量 → 撕开顶部开口 → 玩偶+对应卡片揭晓
 // 形式借鉴潮玩盲盒整盒陈列/盒面/收藏卡/隐藏款，形象与品牌均为原创「潮玩小屋·甜梦派对系列」
-import { DOLLS, shuffledSet, getImage, preloadImages, dollImg, rr, drawCover, drawStar, STAR_COLORS } from '../game.js';
+import { SERIES, ACTIVE_SERIES, shuffledSet, getImage, preloadImages, dollImg, rr, drawCover, drawStar, STAR_COLORS } from '../game.js';
 
 const SET_KEY = 'blindbox-set-v2';
-const BOX_COLORS = ['#ffd3de', '#ffe3c2', '#d8f3dc', '#fff3b0', '#e4d7ff', '#ffd8a8', '#cfe8ff', '#ffd0b5', '#f3d9f3', '#d2f0df', '#ffe9a8', '#ffd6f2'];
 
 export function createScene() {
   let app = null, t = 0;
   let phase = 'shelf'; // shelf | picked | shaking | ready-tear | tearing | reveal
   let phaseT = 0, overlay = null, pressBtn = null;
-  let order = shuffledSet(), opened = Array(12).fill(false), sel = -1, current = null, isNew = false;
+  let seriesIdx = 0;
+  const ser = () => ACTIVE_SERIES[seriesIdx];
+  let order = shuffledSet(ACTIVE_SERIES[0]), opened = Array(12).fill(false), sel = -1, current = null, isNew = false;
   let heard = false, tearProgress = 0, tearDrag = null, shakeDrag = null, lastShakeAt = -9, revealed = false, shakePulsed = false;
   const stars = [];
 
-  function persistSet() { try { localStorage.setItem(SET_KEY, JSON.stringify({ order, opened })); } catch (e) {} }
+  function persistSet() { try { localStorage.setItem(SET_KEY + '-' + ser().id, JSON.stringify({ order, opened })); localStorage.setItem('blindbox-series', ser().id); } catch (e) {} }
   function loadSet() {
     try {
-      const s = JSON.parse(localStorage.getItem(SET_KEY) || 'null');
+      const s = JSON.parse(localStorage.getItem(SET_KEY + '-' + ser().id) || (ser().id==='animal' ? localStorage.getItem(SET_KEY) : null) || 'null');
       if (s && Array.isArray(s.order) && s.order.length === 12 && new Set(s.order).size === 12 && s.order.every(id => id >= 1 && id <= 12)) {
         order = s.order; opened = Array.from({ length: 12 }, (_, i) => !!(s.opened && s.opened[i]));
         return;
       }
     } catch (e) {}
-    order = shuffledSet(); opened = Array(12).fill(false); persistSet();
+    order = shuffledSet(ser()); opened = Array(12).fill(false); persistSet();
   }
-  function newSet() { order = shuffledSet(); opened = Array(12).fill(false); sel = -1; current = null; phase = 'shelf'; persistSet(); }
+  function newSet() { order = shuffledSet(ser()); opened = Array(12).fill(false); sel = -1; current = null; phase = 'shelf'; persistSet(); }
+  function switchSeries(i){ if(i===seriesIdx||phase!=='shelf')return; seriesIdx=i; sel=-1;current=null;phase='shelf';loadSet();persistSet();app.store.audio.sfx('click');app.vibrate(); }
   function remaining() { return opened.filter(o => !o).length; }
   function spawnStars(n, cx, cy) {
     for (let i = 0; i < n && stars.length < 90; i++) stars.push({
@@ -36,10 +38,11 @@ export function createScene() {
   function layout() {
     const box = app.box || { left: 24, top: 120, right: 696, bottom: 1440 };
     const btnY = box.bottom - 118;
-    const gridY = box.top + 252, cellW = 196, cellH = 208, gap = 18;
+    const gridY = box.top + 300, cellW = 196, cellH = 192, gap = 18;
     const gridX = 360 - (3 * cellW + 2 * gap) / 2;
     return {
       box, cx: 360, btnY, gridX, gridY, cellW, cellH, gap,
+      tabsY: box.top + 196,
       mainBtn: { x: 190, y: btnY, w: 420, h: 96 },
       backBtn: { x: 44, y: btnY, w: 128, h: 96 },
       albumBtn: { x: box.left + 8, y: box.top + 8, w: 132, h: 64 },
@@ -55,10 +58,10 @@ export function createScene() {
   function weightLevel() { if (!current) return 1; return current.weight < 85 ? 1 : current.weight < 110 ? 2 : current.weight < 140 ? 3 : 4; }
   function pick(i) {
     if (opened[i]) return;
-    sel = i; current = DOLLS[order[i] - 1]; heard = false; tearProgress = 0; revealed = false;
+    sel = i; current = ser().dolls[order[i] - 1]; heard = false; tearProgress = 0; revealed = false;
     phase = 'picked'; phaseT = 0; stars.length = 0;
     app.store.audio.startBgm(); app.store.audio.sfx('click'); app.vibrate();
-    dollImg(current.id, () => app && app.invalidate());
+    dollImg(ser(), current.id, () => app && app.invalidate());
   }
   function doShake() {
     if (!current || (phase !== 'picked' && phase !== 'ready-tear')) return;
@@ -77,9 +80,9 @@ export function createScene() {
   function finishReveal() {
     if (revealed) return; revealed = true;
     phase = 'reveal'; phaseT = 0; tearProgress = 1;
-    isNew = (app.store.save.counts[current.id] || 0) === 0;
+    isNew = app.store.countOf(ser().id, current.id) === 0;
     opened[sel] = true; persistSet();
-    app.store.addDoll(current.id);
+    app.store.addDoll(ser().id, current.id);
     app.store.audio.sfx(current.rare ? 'rare' : 'reveal'); app.vibrate(current.hidden ? 4 : current.rare ? 3 : weightLevel());
     const L = layout(); spawnStars(current.rare ? 80 : 40, L.cx, L.bigCy - 60);
   }
@@ -98,7 +101,7 @@ export function createScene() {
   }
   function drawBox(ctx, font, x, y, w, h, slot, opts) {
     opts = opts || {};
-    const c = BOX_COLORS[slot % 12];
+    const c = ser().boxColors[slot % 12];
     const rotY = opts.rotY || 0;                    // -0.3..0.3 转面
     const depth = w * (0.20 + rotY * 0.35);         // 侧面宽度随转面增减
     const fw = w - depth;                           // 正面宽度
@@ -120,7 +123,7 @@ export function createScene() {
     ctx.save();
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.font = '900 ' + Math.round(w * 0.085) + 'px ' + font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    '甜梦派对'.split('').forEach((ch, i) => ctx.fillText(ch, fw + depth / 2, topH + fh * (0.30 + i * 0.13)));
+    ser().short.split('').forEach((ch, i, a) => ctx.fillText(ch, fw + depth / 2, topH + fh * (0.30 + i * (a.length>4?0.085:0.13))));
     ctx.fillStyle = 'rgba(217,79,115,0.5)';
     ctx.fillText('✦', fw + depth / 2, topH + fh * 0.16);
     // 侧面底部条
@@ -153,7 +156,7 @@ export function createScene() {
     bg2.addColorStop(0, 'rgba(255,255,255,0.28)'); bg2.addColorStop(1, 'rgba(0,0,0,0.16)');
     ctx.fillStyle = bg2; rr(ctx, 0, topH + fh * 0.82, fw, fh * 0.18, w * 0.045); ctx.fill();
     ctx.fillStyle = '#ffffff'; ctx.font = '700 ' + Math.round(fw * 0.105) + 'px ' + font;
-    ctx.fillText('甜梦派对系列', fw / 2, topH + fh * 0.885);
+    ctx.fillText(ser().name, fw / 2, topH + fh * 0.885);
     ctx.font = Math.round(fw * 0.082) + 'px ' + font; ctx.fillStyle = '#ffd3de';
     ctx.fillText('12款 + 隐藏款', fw / 2, topH + fh * 0.955);
     // 斜面高光（光泽感，随转面移动）
@@ -211,6 +214,7 @@ export function createScene() {
   return {
     mount(host) {
       app = host; overlay = null; phase = 'shelf'; sel = -1; current = null;
+      try{const sid=localStorage.getItem('blindbox-series');const ix=ACTIVE_SERIES.findIndex(x=>x.id===sid);if(ix>=0)seriesIdx=ix;}catch(e){}
       loadSet();
       preloadImages(['hero'], () => app && app.invalidate());
       app.store.audio.startBgm();
@@ -248,6 +252,10 @@ export function createScene() {
         else if (inRect(p, L.musicBtn)) pressBtn = 'music';
         else if (inRect(p, L.mainBtn)) pressBtn = 'main';
         else if (phase !== 'shelf' && inRect(p, L.backBtn)) pressBtn = 'back';
+        else if (phase === 'shelf' && p.y >= L.tabsY && p.y <= L.tabsY + 58) {
+          const tw = 664 / SERIES.length, ti = Math.floor((p.x - 28) / tw);
+          if (ti >= 0 && ti < SERIES.length) pressBtn = 'tab' + ti;
+        }
         else if (phase === 'shelf') {
           for (let i = 0; i < 12; i++) if (inRect(p, cellRect(L, i))) { pressBtn = 'cell' + i; break; }
         } else if (phase === 'ready-tear' && inRect(p, L.tearStrip)) tearDrag = { x: p.x, start: tearProgress, id: e.pointerId };
@@ -276,10 +284,11 @@ export function createScene() {
           if ((phase === 'picked' || phase === 'ready-tear') && p.y > L.bigCy - 300 && p.y < L.bigCy + 300) doShake();
           app.invalidate(); return;
         }
-        if (b === 'album' && inRect(p, L.albumBtn)) { overlay = 'album'; app.store.audio.sfx('click'); DOLLS.forEach(d => { if ((app.store.save.counts[d.id] || 0) > 0) dollImg(d.id, () => app && app.invalidate()); }); }
+        if (b === 'album' && inRect(p, L.albumBtn)) { overlay = 'album'; app.store.audio.sfx('click'); ser().dolls.forEach(d => { if (app.store.countOf(ser().id,d.id) > 0) dollImg(ser(), d.id, () => app && app.invalidate()); }); }
         else if (b === 'prob' && inRect(p, L.probBtn)) { overlay = 'prob'; app.store.audio.sfx('click'); }
         else if (b === 'music' && inRect(p, L.musicBtn)) app.store.audio.toggleMusic();
         else if (b === 'back' && inRect(p, L.backBtn)) { phase = 'shelf'; sel = -1; current = null; app.store.audio.sfx('click'); }
+        else if (b.startsWith('tab')) { const ti=Number(b.slice(3)); if (SERIES[ti].soon) { overlay='soon:'+SERIES[ti].name; app.store.audio.sfx('click'); } else switchSeries(ACTIVE_SERIES.findIndex(x=>x.id===SERIES[ti].id)); }
         else if (b.startsWith('cell')) { const i = Number(b.slice(4)); if (inRect(p, cellRect(L, i))) pick(i); }
         else if (b === 'main' && inRect(p, L.mainBtn)) {
           if (phase === 'shelf') { if (remaining() === 0) newSet(); else { const left = opened.map((o, i) => o ? -1 : i).filter(i => i >= 0); pick(left[Math.floor(Math.random() * left.length)]); } }
@@ -314,11 +323,22 @@ export function createScene() {
       ctx.fillStyle = '#d94f73'; ctx.font = '900 58px ' + font;
       ctx.fillText('抽盲盒', cx, L.box.top + 124);
       ctx.fillStyle = '#8a5a44'; ctx.font = '700 29px ' + font;
-      ctx.fillText('整套12盒 · 已收集 ' + app.store.collected() + '/12 · 本套还剩 ' + remaining() + ' 盒', cx, L.box.top + 178);
+      ctx.fillText(ser().name + ' · 已收集 ' + app.store.collected(ser()) + '/12 · 本套还剩 ' + remaining() + ' 盒', cx, L.box.top + 178);
+      // 系列切换条：3个已上线 + 4个预告占位
+      { const tw = 664 / SERIES.length;
+        SERIES.forEach((x, i) => {
+          const tx = 28 + i * tw, active = !x.soon && x.id === ser().id;
+          ctx.fillStyle = active ? ser().accent : x.soon ? 'rgba(240,235,238,0.85)' : 'rgba(255,255,255,0.92)';
+          rr(ctx, tx + 3, L.tabsY, tw - 6, 58, 26); ctx.fill();
+          ctx.strokeStyle = active ? ser().accent : '#e8c4d2'; ctx.lineWidth = 3; rr(ctx, tx + 3, L.tabsY, tw - 6, 58, 26); ctx.stroke();
+          ctx.fillStyle = active ? '#fff' : x.soon ? '#b8a8b0' : '#8a5a44'; ctx.font = '900 25px ' + font;
+          ctx.fillText(x.tab, tx + tw / 2, L.tabsY + (x.soon ? 21 : 29));
+          if (x.soon) { ctx.font = '700 18px ' + font; ctx.fillText('敬请期待', tx + tw / 2, L.tabsY + 44); }
+        }); }
 
       if (phase === 'shelf') {
         ctx.fillStyle = '#b07a63'; ctx.font = '700 30px ' + font;
-        ctx.fillText(remaining() ? '选一盒，摇一摇听声音猜隐藏款' : '这一套拆完啦！', cx, L.box.top + 222);
+        ctx.fillText(remaining() ? '选一盒，摇一摇听声音猜隐藏款' : '这一套拆完啦！', cx, L.box.top + 276);
         for (let i = 0; i < 12; i++) {
           const r = cellRect(L, i);
           // 货架板
@@ -327,8 +347,8 @@ export function createScene() {
           if (opened[i]) {
             ctx.fillStyle = 'rgba(255,255,255,0.55)'; rr(ctx, r.x + 14, r.y + 22, r.w - 28, r.h - 34, 24); ctx.fill();
             ctx.strokeStyle = '#e8c4d2'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); rr(ctx, r.x + 14, r.y + 22, r.w - 28, r.h - 34, 24); ctx.stroke(); ctx.setLineDash([]);
-            const d = DOLLS[order[i] - 1];
-            const img = dollImg(d.id, () => app && app.invalidate());
+            const d = ser().dolls[order[i] - 1];
+            const img = dollImg(ser(), d.id, () => app && app.invalidate());
             if (img) drawCover(ctx, img, r.x + 34, r.y + 34, r.w - 68, r.h - 96);
             ctx.fillStyle = d.rare ? '#b8860b' : '#a97a63'; ctx.font = '700 24px ' + font;
             ctx.fillText(d.name, r.x + r.w / 2, r.y + r.h - 34);
@@ -401,7 +421,7 @@ export function createScene() {
         ctx.fillStyle = current.rare ? '#fff3cf' : '#ffffff'; ctx.fill();
         ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
         ctx.strokeStyle = current.rare ? '#f5c542' : current.color; ctx.lineWidth = current.rare ? 9 : 6; ctx.stroke();
-        const img = dollImg(current.id, () => app && app.invalidate());
+        const img = dollImg(ser(), current.id, () => app && app.invalidate());
         if (img) drawCover(ctx, img, dx, dy, dw, dh);
         else { ctx.fillStyle = current.color; ctx.fillRect(dx, dy, dw, dh); }
         const sheen = ctx.createLinearGradient(dx, dy, dx + dw, dy + dh);
@@ -422,10 +442,10 @@ export function createScene() {
         ctx.textAlign = 'center'; ctx.fillStyle = '#6b4a3a'; ctx.font = '900 36px ' + font;
         ctx.fillText(current.name, cw2 / 2, 292);
         ctx.fillStyle = '#a97a63'; ctx.font = '24px ' + font;
-        ctx.fillText('甜梦派对系列 · ' + current.weight + 'g', cw2 / 2, 328);
+        ctx.fillText(ser().name + ' · ' + current.weight + 'g', cw2 / 2, 328);
         ctx.restore();
         for (const s of stars) drawStar(ctx, s.x, s.y, s.r, s.c, s.rot, 0.9);
-        const cnt = app.store.save.counts[current.id] || 1;
+        const cnt = app.store.countOf(ser().id, current.id) || 1;
         ctx.fillStyle = current.hidden ? '#b8860b' : '#d94f73'; ctx.font = '900 44px ' + font;
         ctx.fillText((current.hidden ? '✦ 隐藏款！' : current.rare ? '✦ 稀有款！' : '') + current.name, cx, L.bigCy + 168);
         ctx.fillStyle = '#8a5a44'; ctx.font = '700 30px ' + font;
@@ -460,6 +480,14 @@ export function createScene() {
 
       if (overlay === 'album') this.drawAlbum(ctx, L, font);
       if (overlay === 'prob') this.drawProb(ctx, L, font);
+      if (overlay && overlay.startsWith('soon:')) {
+        ctx.fillStyle = 'rgba(90,40,55,0.55)'; ctx.fillRect(0, 0, 720, 1560);
+        ctx.fillStyle = '#fff7f9'; rr(ctx, 110, 560, 500, 340, 40); ctx.fill();
+        ctx.strokeStyle = '#ffb7c9'; ctx.lineWidth = 5; rr(ctx, 110, 560, 500, 340, 40); ctx.stroke();
+        ctx.fillStyle = '#d94f73'; ctx.font = '900 52px ' + font; ctx.fillText(overlay.slice(5), 360, 660);
+        ctx.fillStyle = '#8a5a44'; ctx.font = '700 34px ' + font; ctx.fillText('敬请期待 · 12款+隐藏款', 360, 740);
+        ctx.fillStyle = '#b07a63'; ctx.font = '28px ' + font; ctx.fillText('点任意处关闭', 360, 830);
+      }
     },
     drawAlbum(ctx, L, font) {
       ctx.fillStyle = 'rgba(90,40,55,0.55)'; ctx.fillRect(0, 0, 720, 1560);
@@ -468,17 +496,17 @@ export function createScene() {
       ctx.strokeStyle = '#ffb7c9'; ctx.lineWidth = 5; rr(ctx, px, py, pw, ph, 40); ctx.stroke();
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = '#d94f73'; ctx.font = '900 48px ' + font;
-      ctx.fillText('收藏卡图鉴 ' + app.store.collected() + '/12', 360, py + 62);
+      ctx.fillText(ser().short + '图鉴 ' + app.store.collected(ser()) + '/12', 360, py + 62);
       const cols = 3, cw = 186, chh = 236, gap = 18;
       const x0 = 360 - (cols * cw + (cols - 1) * gap) / 2, y0 = py + 116;
-      DOLLS.forEach((d, i) => {
+      ser().dolls.forEach((d, i) => {
         const x = x0 + (i % cols) * (cw + gap), y = y0 + Math.floor(i / cols) * (chh + gap);
-        const cnt = app.store.save.counts[d.id] || 0;
+        const cnt = app.store.countOf(ser().id, d.id);
         ctx.fillStyle = cnt > 0 ? '#ffffff' : '#f3e2e8'; rr(ctx, x, y, cw, chh, 28); ctx.fill();
         ctx.strokeStyle = cnt > 0 && d.rare ? '#f5c542' : '#f0c4d2';
         ctx.lineWidth = cnt > 0 && d.rare ? 6 : 3; rr(ctx, x, y, cw, chh, 28); ctx.stroke();
         if (cnt > 0) {
-          const img = dollImg(d.id, () => app && app.invalidate());
+          const img = dollImg(ser(), d.id, () => app && app.invalidate());
           if (img) drawCover(ctx, img, x + 8, y + 8, cw - 16, chh - 64);
           ctx.fillStyle = d.rare ? '#b8860b' : '#8a5a44'; ctx.font = '700 26px ' + font;
           ctx.fillText((d.hidden ? '隐藏·' : '') + d.name + ' ×' + cnt, x + cw / 2, y + chh - 28);
@@ -499,12 +527,12 @@ export function createScene() {
       ctx.strokeStyle = '#ffb7c9'; ctx.lineWidth = 5; rr(ctx, px, py, pw, ph, 40); ctx.stroke();
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = '#d94f73'; ctx.font = '900 48px ' + font;
-      ctx.fillText('整套规则', 360, py + 64);
+      ctx.fillText(ser().name + '规则', 360, py + 64);
       ctx.fillStyle = '#8a5a44'; ctx.font = '30px ' + font;
       ctx.fillText('每套12盒，12款各1盒随机陈列', 360, py + 122);
       ctx.fillText('含1款稀有 + 1款隐藏，免费拆', 360, py + 164);
       let y = py + 240;
-      for (const d of DOLLS) {
+      for (const d of ser().dolls) {
         ctx.textAlign = 'left';
         ctx.fillStyle = d.rare ? '#b8860b' : '#6b4a3a'; ctx.font = (d.rare ? '900 ' : '700 ') + '32px ' + font;
         ctx.fillText((d.hidden ? '✦隐藏 ' : d.rare ? '✦稀有 ' : '') + d.name, px + 48, y);

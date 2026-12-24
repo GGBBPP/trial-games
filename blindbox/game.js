@@ -2,33 +2,29 @@
 import { createCloudProgress } from './cloud-progress.js';
 
 // 整套12盒：12款各1盒随机陈列（含1稀有+1隐藏），任选一盒各款1/12；靠重量手感与摇晃声音辨位
-export const DOLLS = [
-  { id: 1, name: '草莓兔兔', rare: false, prob: 8.3, color: '#ff8fab', weight: 72, heft: '轻飘飘', caption: '吱吱…轻快的弹跳声', shakeAmp: 22, shakeFreq: 62 },
-  { id: 2, name: '蜜桃猪猪', rare: false, prob: 8.3, color: '#ffb7c9', weight: 118, heft: '有点分量', caption: '咚咚…圆滚滚的闷响', shakeAmp: 15, shakeFreq: 46 },
-  { id: 3, name: '荷叶蛙蛙', rare: false, prob: 8.3, color: '#7fd8a4', weight: 96, heft: '不轻不重', caption: '呱…低低的空腔声', shakeAmp: 17, shakeFreq: 42 },
-  { id: 4, name: '泳圈鸭鸭', rare: false, prob: 8.3, color: '#ffd93d', weight: 68, heft: '最轻', caption: '嘎吱嘎吱…橡皮挤压声', shakeAmp: 24, shakeFreq: 66 },
-  { id: 5, name: '星星猫猫', rare: false, prob: 8.3, color: '#cdb0ea', weight: 84, heft: '轻巧', caption: '叮铃…细细的小铃声', shakeAmp: 20, shakeFreq: 58 },
-  { id: 6, name: '蜂蜜熊熊', rare: false, prob: 8.3, color: '#e8a54b', weight: 156, heft: '沉甸甸', caption: '咚——沉沉的落地感', shakeAmp: 10, shakeFreq: 34 },
-  { id: 7, name: '围巾企鹅', rare: false, prob: 8.3, color: '#6db3f2', weight: 104, heft: '稳稳的', caption: '哗啦…像冰面滑过去', shakeAmp: 16, shakeFreq: 50 },
-  { id: 8, name: '南瓜狐狐', rare: false, prob: 8.3, color: '#ff9a5c', weight: 92, heft: '不轻不重', caption: '沙沙…毛茸茸的摩擦声', shakeAmp: 18, shakeFreq: 54 },
-  { id: 9, name: '铃铛羊羊', rare: false, prob: 8.3, color: '#e8c8e8', weight: 88, heft: '轻巧', caption: '铃铃铃…一串清脆铃声', shakeAmp: 19, shakeFreq: 64 },
-  { id: 10, name: '书包龙龙', rare: false, prob: 8.3, color: '#8fd0a8', weight: 132, heft: '挺压手', caption: '哗啦咚…书包晃动的声', shakeAmp: 13, shakeFreq: 40 },
-  { id: 11, name: '皇冠金龙', rare: true, hidden: true, prob: 8.3, color: '#f5c542', weight: 168, heft: '最沉', caption: '铛——金属般的沉响', shakeAmp: 8, shakeFreq: 30 },
-  { id: 12, name: '彩虹独角兽', rare: true, prob: 8.3, color: '#ff7dd8', weight: 112, heft: '有点分量', caption: '叮——水晶风铃的声', shakeAmp: 14, shakeFreq: 48 },
+function mkDolls(rows){return rows.map((r,i)=>({id:i+1,name:r[0],color:r[1],weight:r[2],heft:r[3],caption:r[4],rare:!!r[5],hidden:!!r[6],prob:8.3,shakeAmp:Math.max(8,Math.round(30-r[2]/7)),shakeFreq:Math.max(30,Math.round(82-r[2]/3))}));}
+export const SERIES=[
+ {id:'animal',name:'甜梦派对系列',short:'甜梦派对',tab:'动物',accent:'#d94f73',asset:'doll',boxColors:['#ffd3de','#ffe3c2','#d8f3dc','#fff3b0','#e4d7ff','#ffd8a8','#cfe8ff','#ffd0b5','#f3d9f3','#d2f0df','#ffe9a8','#ffd6f2'],dolls:mkDolls([
+  ['草莓兔兔','#ff8fab',72,'轻飘飘','吱吱…轻快的弹跳声'],['蜜桃猪猪','#ffb7c9',118,'有点分量','咚咚…圆滚滚的闷响'],['荷叶蛙蛙','#7fd8a4',96,'不轻不重','呱…低低的空腔声'],['泳圈鸭鸭','#ffd93d',68,'最轻','嘎吱嘎吱…橡皮挤压声'],['星星猫猫','#cdb0ea',84,'轻巧','叮铃…细细的小铃声'],['蜂蜜熊熊','#e8a54b',156,'沉甸甸','咚——沉沉的落地感'],['围巾企鹅','#6db3f2',104,'稳稳的','哗啦…像冰面滑过去'],['南瓜狐狐','#ff9a5c',92,'不轻不重','沙沙…毛茸茸的摩擦声'],['铃铛羊羊','#e8c8e8',88,'轻巧','铃铃铃…一串清脆铃声'],['书包龙龙','#8fd0a8',132,'挺压手','哗啦咚…书包晃动的声'],['皇冠金龙','#f5c542',168,'最沉','铛——金属般的沉响',1,1],['彩虹独角兽','#ff7dd8',112,'有点分量','叮——水晶风铃的声',1]])},
+ {id:'guofeng',name:'国风华裳系列',short:'国风华裳',tab:'国风',accent:'#b03a48',asset:'gf',boxColors:['#f7d9dc','#d9e8d0','#d3ece8','#f3d2c7','#e2dcf5','#f7e3c3','#e8eef7','#f9dcc9','#d7e9f7','#e6e2da','#f7e7b8','#e3e6f7'],dolls:mkDolls([
+  ['梅花仙子','#ff9eb5',86,'轻巧','沙沙…花枝轻晃的声'],['竹林侠女','#6fae7a',108,'稳稳的','铮…剑穗轻碰的声'],['荷塘少女','#7fc8bc',78,'轻飘飘','哗…荷叶水珠的声'],['牡丹贵妃','#d94f5c',142,'挺压手','叮当…步摇珠翠的声'],['兰花雅士','#a58fd6',94,'不轻不重','沙…卷轴展开的声'],['菊月佳人','#e0a24b',102,'稳稳的','叮…茶盏轻碰的声'],['雪梅剑客','#9db8d6',116,'有点分量','铮——长剑出鞘的声'],['桃花新娘','#ff8f7a',124,'有点分量','铃铃…红灯笼穗子的声'],['云纹舞姬','#7ab8e8',74,'轻飘飘','哗啦…水袖拂云的声'],['山水画师','#8a8f98',98,'不轻不重','沙沙…毛笔蘸墨的声'],['金凤凰后','#f5c542',172,'最沉','铛——凤冠金饰的沉响',1,1],['月宫嫦娥','#b8c8f0',110,'有点分量','叮——月宫玉铃的声',1]])},
+ {id:'cool',name:'酷Girl系列',short:'酷Girl',tab:'酷Girl',accent:'#6a4fd0',asset:'cool',boxColors:['#e0d4ff','#f3d2d2','#d2e4ff','#ffe3f0','#e2e2e8','#ffe0c2','#d8f5d8','#ffd9d9','#d9f2ec','#e8e8f0','#ddd2f5','#f5d9f7'],dolls:mkDolls([
+  ['街头滑板','#8a6fe8',118,'有点分量','咕噜咕噜…滑板轮的声'],['机车骑士','#d94f5c',148,'沉甸甸','咚…头盔压手的声'],['电竞少女','#4f8fe8',96,'不轻不重','咔哒咔哒…手柄按键声'],['涂鸦艺术家','#ff8fc7',88,'轻巧','嘶——喷漆罐晃动的声'],['摇滚主唱','#5a5a6a',132,'挺压手','铮铮…吉他弦的声'],['嘻哈舞者','#ff9a3d',92,'不轻不重','沙沙…宽松裤脚摩擦声'],['赛博黑客','#4fd08a',122,'有点分量','哔哔…电子提示的声'],['拳击冠军','#e85a5a',138,'挺压手','咚咚…拳套闷响的声'],['滑雪酷妹','#7ad0c2',126,'有点分量','哗…雪板滑雪的声'],['墨镜DJ','#9a9ab0',112,'有点分量','滋滋…搓碟的声'],['暗夜女王','#7a4fd0',166,'最沉','铛——紫晶王冠的沉响',1,1],['霓虹偶像','#ff7dd8',104,'稳稳的','叮——舞台星光的声',1]])},
+ {id:'melancholy',name:'忧郁系列',tab:'忧郁',soon:true},{id:'cute',name:'可爱系列',tab:'可爱',soon:true},
+ {id:'shiny',name:'闪亮系列',tab:'闪亮',soon:true},{id:'gradient',name:'渐变系列',tab:'渐变',soon:true},
 ];
-export function shuffledSet() {
-  const ids = DOLLS.map(d => d.id);
-  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-  return ids;
-}
-export function drawDoll() { return DOLLS[Math.floor(Math.random() * DOLLS.length)]; }
-
+export const ACTIVE_SERIES=SERIES.filter(x=>!x.soon);
+export const DOLLS=ACTIVE_SERIES[0].dolls;
+export function shuffledSet(series){const ids=(series||ACTIVE_SERIES[0]).dolls.map(d=>d.id);for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];}return ids;}
 const SAVE_KEY = 'blindbox-save-v1';
 function sanitize(s) {
   const out = { counts: {}, total: 0, muted: false };
   if (!s || typeof s !== 'object') return out;
   if (s.counts && typeof s.counts === 'object') {
-    for (const d of DOLLS) out.counts[d.id] = Math.max(0, Math.min(9999, Number(s.counts[d.id]) || 0));
+    for (const ser of ACTIVE_SERIES) for (const d of ser.dolls) {
+      const legacy = ser.id==='animal' ? Number(s.counts[d.id])||0 : 0;
+      out.counts[ser.id+':'+d.id] = Math.max(0, Math.min(9999, Math.max(Number(s.counts[ser.id+':'+d.id])||0, legacy)));
+    }
   }
   out.total = Math.max(0, Math.min(999999, Number(s.total) || 0));
   out.muted = !!s.muted;
@@ -40,7 +36,7 @@ export function createStore(onRestore) {
   const cloud = createCloudProgress(() => save, record => {
     const incoming = sanitize(record);
     const merged = sanitize(save);
-    for (const d of DOLLS) merged.counts[d.id] = Math.max(save.counts[d.id] || 0, incoming.counts[d.id] || 0);
+    for (const k in merged.counts) merged.counts[k] = Math.max(save.counts[k] || 0, incoming.counts[k] || 0);
     merged.total = Math.max(save.total, incoming.total);
     merged.muted = save.muted;
     if (JSON.stringify(merged) !== JSON.stringify(save)) { save = merged; persistLocal(); if (onRestore) onRestore(); }
@@ -50,8 +46,10 @@ export function createStore(onRestore) {
     get save() { return save; },
     start() { return cloud.start(); },
     persist() { persistLocal(); cloud.changed(); },
-    addDoll(id) { save.counts[id] = (save.counts[id] || 0) + 1; save.total++; this.persist(); },
-    collected() { return DOLLS.filter(d => (save.counts[d.id] || 0) > 0).length; },
+    addDoll(seriesId,id) { const k=seriesId+':'+id; save.counts[k]=(save.counts[k]||0)+1; save.total++; this.persist(); },
+    countOf(seriesId,id){return save.counts[seriesId+':'+id]||0;},
+    collected(series) { const ser=series||ACTIVE_SERIES[0]; return ser.dolls.filter(d => (save.counts[ser.id+':'+d.id]||0)>0).length; },
+    totalCollected(){return ACTIVE_SERIES.reduce((a,ser)=>a+this.collected(ser),0);},
     setMuted(m) { save.muted = !!m; this.persist(); },
   };
 }
@@ -63,7 +61,7 @@ export function getImage(name, onLoad) {
   if (rec) { imgCache.delete(name); imgCache.set(name, rec); return rec.ready ? rec.img : null; }
   rec = { img: null, ready: false };
   imgCache.set(name, rec);
-  if (imgCache.size > 16) { const k = imgCache.keys().next().value; const old = imgCache.get(k); if (old && old.img) old.img.src = ''; imgCache.delete(k); }
+  if (imgCache.size > 20) { const k = imgCache.keys().next().value; const old = imgCache.get(k); if (old && old.img) old.img.src = ''; imgCache.delete(k); }
   try {
     const im = new Image();
     im.onload = () => { rec.ready = true; if (onLoad) onLoad(); };
@@ -74,7 +72,7 @@ export function getImage(name, onLoad) {
   return null;
 }
 export function preloadImages(names, onLoad) { names.forEach(n => getImage(n, onLoad)); }
-export function dollImg(id, onLoad) { return getImage('doll' + String(id).padStart(2, '0'), onLoad); }
+export function dollImg(series, id, onLoad) { if(typeof series==='number'){onLoad=id;id=series;series=ACTIVE_SERIES[0];} return getImage(series.asset + String(id).padStart(2,'0'), onLoad); }
 
 // 音频：全部包内预制 MP3
 export function createAudio(store) {
