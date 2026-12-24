@@ -71,13 +71,15 @@ export function getImage(name, onLoad) {
     const im = new Image();
     im.onload = () => { rec.ready = true; if (onLoad) onLoad(); };
     im.onerror = () => { rec.ready = false; };
-    im.src = 'assets/' + name + '.jpg';
+    im.src = 'assets/' + name + (name.indexOf('.') >= 0 ? '' : '.jpg');
     rec.img = im;
   } catch (e) {}
   return null;
 }
 export function preloadImages(names, onLoad) { names.forEach(n => getImage(n, onLoad)); }
 export function dollImg(series, id, onLoad) { if(typeof series==='number'){onLoad=id;id=series;series=ACTIVE_SERIES[0];} return getImage(series.asset + String(id).padStart(2,'0'), onLoad); }
+// 透明底玩偶抠图（GrabCut 离线生成），揭晓页只转玩偶本身、不转卡片
+export function dollCutImg(series, id, onLoad) { return getImage(series.asset + String(id).padStart(2,'0') + '-cut.png', onLoad); }
 
 // 音频：全部包内预制 MP3
 export function createAudio(store) {
