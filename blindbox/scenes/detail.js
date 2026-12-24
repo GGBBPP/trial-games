@@ -10,7 +10,7 @@ export function createScene() {
   let phase = 'shelf'; // shelf | picked | shaking | ready-tear | tearing | reveal
   let phaseT = 0, overlay = null, pressBtn = null;
   let order = shuffledSet(), opened = Array(12).fill(false), sel = -1, current = null, isNew = false;
-  let heard = false, tearProgress = 0, tearDrag = null, shakeDrag = null, lastShakeAt = -9, revealed = false;
+  let heard = false, tearProgress = 0, tearDrag = null, shakeDrag = null, lastShakeAt = -9, revealed = false, shakePulsed = false;
   const stars = [];
 
   function persistSet() { try { localStorage.setItem(SET_KEY, JSON.stringify({ order, opened })); } catch (e) {} }
@@ -52,6 +52,7 @@ export function createScene() {
   function cellRect(L, i) { return { x: L.gridX + (i % 3) * (L.cellW + L.gap), y: L.gridY + Math.floor(i / 3) * (L.cellH + 14), w: L.cellW, h: L.cellH }; }
   function inRect(p, r) { return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h; }
 
+  function weightLevel() { if (!current) return 1; return current.weight < 85 ? 1 : current.weight < 110 ? 2 : current.weight < 140 ? 3 : 4; }
   function pick(i) {
     if (opened[i]) return;
     sel = i; current = DOLLS[order[i] - 1]; heard = false; tearProgress = 0; revealed = false;
@@ -66,12 +67,12 @@ export function createScene() {
     phase = 'shaking'; phaseT = 0;
     app.store.audio.startBgm();
     app.store.audio.sfx('shake' + String(current.id).padStart(2, '0'));
-    app.vibrate();
+    app.vibrate(weightLevel()); shakePulsed = false;
   }
   function startTear() {
     if (phase !== 'ready-tear' && phase !== 'picked') return;
     phase = 'tearing'; phaseT = Math.max(phaseT, tearProgress * 0.8);
-    app.store.audio.sfx('tear'); app.vibrate();
+    app.store.audio.sfx('tear'); app.vibrate(2);
   }
   function finishReveal() {
     if (revealed) return; revealed = true;
@@ -79,57 +80,131 @@ export function createScene() {
     isNew = (app.store.save.counts[current.id] || 0) === 0;
     opened[sel] = true; persistSet();
     app.store.addDoll(current.id);
-    app.store.audio.sfx(current.rare ? 'rare' : 'reveal'); app.vibrate();
+    app.store.audio.sfx(current.rare ? 'rare' : 'reveal'); app.vibrate(current.hidden ? 4 : current.rare ? 3 : weightLevel());
     const L = layout(); spawnStars(current.rare ? 80 : 40, L.cx, L.bigCy - 60);
   }
 
-  // 原创盒面：系列名/大问号剪影/信息条，整盒统一设计语言
+  // 伪3D盒子：顶面/侧面/正面三面透视 + 分面光影 + 高光 + 落地投影，随rotY转面
+  function shade(hex, amt) { // amt -1..1
+    const n = parseInt(hex.slice(1), 16);
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    const t = amt < 0 ? 0 : 255, k = Math.abs(amt);
+    r = Math.round(r + (t - r) * k); g = Math.round(g + (t - g) * k); b = Math.round(b + (t - b) * k);
+    return 'rgb(' + r + ',' + g + ',' + b + ')';
+  }
+  function poly(ctx, pts, fill) {
+    ctx.beginPath(); pts.forEach((pt, i) => i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]));
+    ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+  }
   function drawBox(ctx, font, x, y, w, h, slot, opts) {
     opts = opts || {};
     const c = BOX_COLORS[slot % 12];
+    const rotY = opts.rotY || 0;                    // -0.3..0.3 转面
+    const depth = w * (0.20 + rotY * 0.35);         // 侧面宽度随转面增减
+    const fw = w - depth;                           // 正面宽度
+    const topH = depth * 0.58;                      // 顶面纵深
+    const fh = h - topH;                            // 正面高度
     ctx.save(); ctx.translate(x, y);
     if (opts.rot) { ctx.translate(w / 2, h / 2); ctx.rotate(opts.rot); ctx.translate(-w / 2, -h / 2); }
-    ctx.fillStyle = 'rgba(160,80,100,0.20)';
-    ctx.beginPath(); ctx.ellipse(w / 2, h + 8, w * 0.42, Math.max(8, h * 0.045), 0, 0, Math.PI * 2); ctx.fill();
-    // 侧面
-    ctx.fillStyle = 'rgba(120,60,80,0.18)';
-    ctx.beginPath(); ctx.moveTo(w, h * 0.10); ctx.lineTo(w + w * 0.07, h * 0.04); ctx.lineTo(w + w * 0.07, h * 0.94); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
-    // 正面
-    const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, c); g.addColorStop(1, c);
-    ctx.fillStyle = g; rr(ctx, 0, 0, w, h, w * 0.07); ctx.fill();
-    ctx.strokeStyle = 'rgba(217,79,115,0.45)'; ctx.lineWidth = Math.max(2, w * 0.012); rr(ctx, 0, 0, w, h, w * 0.07); ctx.stroke();
-    // 顶部开口盖 + 齿孔撕拉线
-    const lidH = h * 0.16, tear = opts.tear || 0;
-    ctx.save();
-    if (tear > 0) { ctx.translate(tear * w * 0.55, -tear * h * 0.42); ctx.rotate(tear * 0.55); ctx.globalAlpha = 1 - tear * 0.35; }
-    ctx.fillStyle = 'rgba(255,255,255,0.92)'; rr(ctx, 0, 0, w, lidH, w * 0.07); ctx.fill();
-    ctx.fillStyle = '#d94f73'; ctx.font = '900 ' + Math.round(w * 0.105) + 'px ' + font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('潮玩小屋', w / 2, lidH * 0.52);
-    ctx.restore();
-    ctx.strokeStyle = 'rgba(217,79,115,0.75)'; ctx.lineWidth = Math.max(2, w * 0.01);
-    ctx.setLineDash([w * 0.045, w * 0.035]);
-    ctx.beginPath(); ctx.moveTo(w * 0.05, lidH + 3); ctx.lineTo(w * (0.05 + 0.9 * (opts.tearLine == null ? 1 : opts.tearLine)), lidH + 3); ctx.stroke();
-    ctx.setLineDash([]);
-    if (tear > 0 && tear < 1) { // 撕开的黑口
-      ctx.fillStyle = '#4a2432'; rr(ctx, w * 0.06, lidH * 0.25, w * 0.88 * tear, lidH * 0.8, 10); ctx.fill();
+    // 落地投影（多层柔边）
+    for (let i = 3; i >= 1; i--) {
+      ctx.fillStyle = 'rgba(140,70,90,' + (0.07 * i) + ')';
+      ctx.beginPath(); ctx.ellipse(w / 2 + depth * 0.3, h + 6 + i * 3, w * (0.40 + i * 0.035), Math.max(7, h * 0.035) + i * 3, 0, 0, Math.PI * 2); ctx.fill();
     }
-    // 中央问号 + 星点
-    ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.font = '900 ' + Math.round(w * 0.52) + 'px ' + font;
-    ctx.fillText('?', w / 2, h * 0.52);
-    ctx.fillStyle = '#e8b45a'; ctx.font = '900 ' + Math.round(w * 0.13) + 'px ' + font;
-    ctx.fillText('✦', w * 0.18, h * 0.34); ctx.fillText('✦', w * 0.84, h * 0.62);
+    const tear = opts.tear || 0;
+    // 侧面（暗面）
+    const sideG = ctx.createLinearGradient(fw, 0, w, 0);
+    sideG.addColorStop(0, shade(c, -0.16)); sideG.addColorStop(1, shade(c, -0.34));
+    poly(ctx, [[fw, topH], [w, 0], [w, fh], [fw, h]], sideG);
+    // 侧面装饰：竖排系列字 + 星点
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.font = '900 ' + Math.round(w * 0.085) + 'px ' + font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    '甜梦派对'.split('').forEach((ch, i) => ctx.fillText(ch, fw + depth / 2, topH + fh * (0.30 + i * 0.13)));
+    ctx.fillStyle = 'rgba(217,79,115,0.5)';
+    ctx.fillText('✦', fw + depth / 2, topH + fh * 0.16);
+    // 侧面底部条
+    poly(ctx, [[fw, topH + fh * 0.82], [w, fh * 0.82], [w, fh], [fw, h]], shade('#d94f73', -0.28));
+    ctx.restore();
+    // 正面
+    const g = ctx.createLinearGradient(0, topH, fw, h);
+    g.addColorStop(0, shade(c, 0.55)); g.addColorStop(0.4, c); g.addColorStop(1, shade(c, -0.10));
+    ctx.fillStyle = g; rr(ctx, 0, topH, fw, fh, w * 0.045); ctx.fill();
+    ctx.save();
+    // 底纹圆点
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    for (let ry = 0; ry < 6; ry++) for (let rx = 0; rx < 5; rx++) {
+      ctx.beginPath(); ctx.arc(fw * (0.12 + rx * 0.19 + (ry % 2) * 0.09), topH + fh * (0.14 + ry * 0.13), w * 0.016, 0, Math.PI * 2); ctx.fill();
+    }
+    // 中央金箔大问号（投影+渐变）
+    const qy = topH + fh * 0.46;
+    ctx.font = '900 ' + Math.round(fw * 0.58) + 'px ' + font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(160,90,20,0.35)'; ctx.fillText('?', fw / 2 + w * 0.012, qy + w * 0.016);
+    const qg = ctx.createLinearGradient(0, qy - fw * 0.3, 0, qy + fw * 0.3);
+    qg.addColorStop(0, '#fff3c4'); qg.addColorStop(0.45, '#f5c542'); qg.addColorStop(0.75, '#e8a54b'); qg.addColorStop(1, '#fff0b0');
+    ctx.fillStyle = qg; ctx.fillText('?', fw / 2, qy);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1.5, w * 0.006); ctx.strokeText('?', fw / 2, qy);
+    ctx.fillStyle = '#e8b45a'; ctx.font = '900 ' + Math.round(w * 0.11) + 'px ' + font;
+    ctx.fillText('✦', fw * 0.16, topH + fh * 0.30); ctx.fillText('✦', fw * 0.86, topH + fh * 0.60);
     // 底部信息条
-    ctx.fillStyle = '#d94f73'; rr(ctx, 0, h * 0.82, w, h * 0.18, w * 0.05); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.font = '700 ' + Math.round(w * 0.095) + 'px ' + font;
-    ctx.fillText('甜梦派对系列', w / 2, h * 0.875);
-    ctx.font = Math.round(w * 0.075) + 'px ' + font; ctx.fillStyle = '#ffd3de';
-    ctx.fillText('12款 + 隐藏款', w / 2, h * 0.945);
-    // 编号角标
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(w * 0.14, h * 0.24, w * 0.085, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#ffb7c9'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#d94f73'; rr(ctx, 0, topH + fh * 0.82, fw, fh * 0.18, w * 0.045); ctx.fill();
+    ctx.fillRect(0, topH + fh * 0.82, fw, fh * 0.09);
+    const bg2 = ctx.createLinearGradient(0, topH + fh * 0.82, 0, h);
+    bg2.addColorStop(0, 'rgba(255,255,255,0.28)'); bg2.addColorStop(1, 'rgba(0,0,0,0.16)');
+    ctx.fillStyle = bg2; rr(ctx, 0, topH + fh * 0.82, fw, fh * 0.18, w * 0.045); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.font = '700 ' + Math.round(fw * 0.105) + 'px ' + font;
+    ctx.fillText('甜梦派对系列', fw / 2, topH + fh * 0.885);
+    ctx.font = Math.round(fw * 0.082) + 'px ' + font; ctx.fillStyle = '#ffd3de';
+    ctx.fillText('12款 + 隐藏款', fw / 2, topH + fh * 0.955);
+    // 斜面高光（光泽感，随转面移动）
+    const hx = fw * (0.28 + rotY * 0.9);
+    const hg = ctx.createLinearGradient(hx - fw * 0.22, topH, hx + fw * 0.22, topH);
+    hg.addColorStop(0, 'rgba(255,255,255,0)'); hg.addColorStop(0.5, 'rgba(255,255,255,0.38)'); hg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.moveTo(hx - fw * 0.22, h); ctx.lineTo(hx + fw * 0.05, topH); ctx.lineTo(hx + fw * 0.30, topH); ctx.lineTo(hx + fw * 0.03, h); ctx.closePath(); ctx.fill();
+    // 左缘亮线/右缘暗线
+    ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.fillRect(1, topH + 4, Math.max(2, w * 0.008), fh - 8);
+    ctx.fillStyle = 'rgba(120,50,70,0.28)'; ctx.fillRect(fw - Math.max(2, w * 0.01), topH + 4, Math.max(2, w * 0.01), fh - 8);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(217,79,115,0.40)'; ctx.lineWidth = Math.max(2, w * 0.01);
+    rr(ctx, 0, topH, fw, fh, w * 0.045); ctx.stroke();
+    // 撕开后露出的盒口（顶面暗洞）
+    if (tear > 0) {
+      poly(ctx, [[w * 0.04, topH], [depth + w * 0.04, w * 0.02], [w - w * 0.04, w * 0.02], [fw - w * 0.04, topH]], '#4a2432');
+      ctx.fillStyle = 'rgba(255,220,150,' + (0.55 * tear) + ')';
+      ctx.beginPath(); ctx.ellipse(w / 2, topH * 0.55, fw * 0.34 * tear, topH * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    // 盒盖：顶面 + 前翻盖，撕开时飞走
+    ctx.save();
+    if (tear > 0) { ctx.translate(tear * w * 0.62, -tear * h * 0.48); ctx.rotate(tear * 0.6); ctx.globalAlpha = 1 - tear * 0.3; }
+    const topG = ctx.createLinearGradient(0, 0, w, topH);
+    topG.addColorStop(0, '#ffffff'); topG.addColorStop(1, shade(c, 0.28));
+    poly(ctx, [[0, topH], [depth, 0], [w, 0], [fw, topH]], topG);
+    ctx.strokeStyle = 'rgba(217,79,115,0.35)'; ctx.lineWidth = Math.max(1.5, w * 0.008);
+    ctx.beginPath(); ctx.moveTo(0, topH); ctx.lineTo(depth, 0); ctx.lineTo(w, 0); ctx.lineTo(fw, topH); ctx.closePath(); ctx.stroke();
+    // 顶面中央 logo 点
     ctx.fillStyle = '#d94f73'; ctx.font = '900 ' + Math.round(w * 0.09) + 'px ' + font;
-    ctx.fillText(String(slot + 1), w * 0.14, h * 0.245);
+    ctx.save(); ctx.translate(w / 2, topH * 0.52); ctx.transform(1, -topH / w * 0.55, 0, 0.62, 0, 0);
+    ctx.fillText('潮玩小屋', 0, 0); ctx.restore();
+    // 前翻盖
+    const flapH = fh * 0.13;
+    const flapG = ctx.createLinearGradient(0, topH, 0, topH + flapH);
+    flapG.addColorStop(0, '#ffffff'); flapG.addColorStop(1, shade(c, 0.18));
+    ctx.fillStyle = flapG; rr(ctx, 0, topH, fw, flapH, w * 0.03); ctx.fill();
+    ctx.fillStyle = '#d94f73'; ctx.font = '900 ' + Math.round(fw * 0.115) + 'px ' + font;
+    ctx.fillText('潮玩小屋', fw / 2, topH + flapH * 0.54);
+    ctx.restore();
+    // 齿孔撕拉线
+    const lidY = topH + fh * 0.13;
+    ctx.strokeStyle = 'rgba(217,79,115,0.8)'; ctx.lineWidth = Math.max(2, w * 0.01);
+    ctx.setLineDash([w * 0.045, w * 0.035]);
+    ctx.beginPath(); ctx.moveTo(fw * 0.05, lidY + 3); ctx.lineTo(fw * (0.05 + 0.9 * (opts.tearLine == null ? 1 : opts.tearLine)), lidY + 3); ctx.stroke();
+    ctx.setLineDash([]);
+    // 编号角标
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(fw * 0.15, topH + fh * 0.24, w * 0.082, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffb7c9'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#d94f73'; ctx.font = '900 ' + Math.round(w * 0.088) + 'px ' + font;
+    ctx.fillText(String(slot + 1), fw * 0.15, topH + fh * 0.245);
     ctx.restore();
   }
 
@@ -145,7 +220,11 @@ export function createScene() {
     cancelPress() { pressBtn = null; tearDrag = null; shakeDrag = null; },
     update(dt) {
       t += dt;
-      if (phase === 'shaking') { phaseT += dt; if (phaseT > 0.95) { phase = 'ready-tear'; phaseT = 0; } }
+      if (phase === 'shaking') {
+        phaseT += dt;
+        if (!shakePulsed && phaseT > 0.42) { shakePulsed = true; if (weightLevel() >= 3) app.vibrate(weightLevel() - 1); }
+        if (phaseT > 0.95) { phase = 'ready-tear'; phaseT = 0; }
+      }
       else if (phase === 'tearing') {
         phaseT += dt; tearProgress = Math.min(1, tearProgress + dt / 0.8);
         if (tearProgress >= 1) finishReveal();
@@ -178,7 +257,7 @@ export function createScene() {
       if (type === 'pointermove') {
         if (tearDrag && e.pointerId === tearDrag.id) {
           tearProgress = Math.max(0, Math.min(1, tearDrag.start + (p.x - tearDrag.x) / 320));
-          if (tearProgress > 0.06 && phase === 'ready-tear') { phase = 'tearing'; app.store.audio.sfx('tear'); app.vibrate(); }
+          if (tearProgress > 0.06 && phase === 'ready-tear') { phase = 'tearing'; app.store.audio.sfx('tear'); app.vibrate(2); }
           if (tearProgress >= 0.92) { tearDrag = null; finishReveal(); }
           app.invalidate();
         } else if (shakeDrag && e.pointerId === shakeDrag.id) {
@@ -256,7 +335,7 @@ export function createScene() {
           } else {
             const bob = Math.sin(t * 2 + i * 0.7) * 3;
             const pressed = pressBtn === 'cell' + i;
-            drawBox(ctx, font, r.x + 12, r.y + 8 + bob + (pressed ? 4 : 0), r.w - 24, r.h - 20, i, {});
+            drawBox(ctx, font, r.x + 8, r.y + 8 + bob + (pressed ? 4 : 0), r.w - 16, r.h - 20, i, { rotY: Math.sin(t * 1.6 + i * 0.8) * 0.10 });
           }
         }
       } else if (phase !== 'reveal') {
@@ -270,7 +349,8 @@ export function createScene() {
         const bob = (phase === 'picked' || phase === 'ready-tear') ? Math.sin(t * 2) * 7 : 0;
         const bw = 400, bh = 500;
         drawBox(ctx, font, cx - bw / 2 + shakeX, L.bigCy - bh / 2 + bob, bw, bh, sel, {
-          rot: shakeRot, tear: phase === 'tearing' ? tearProgress : 0,
+          rot: shakeRot, rotY: phase === 'shaking' && current ? Math.sin(phaseT * current.shakeFreq * 0.7) * 0.26 * Math.max(0, 1 - phaseT / 0.95) : Math.sin(t * 1.8) * 0.12,
+          tear: phase === 'tearing' ? tearProgress : 0,
           tearLine: phase === 'ready-tear' || phase === 'tearing' ? 1 - tearProgress : 1,
         });
         if (phase === 'tearing') {
@@ -307,16 +387,26 @@ export function createScene() {
           ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(cx, L.bigCy - 60, 400, 0, Math.PI * 2); ctx.fill();
         }
         // 开着的空盒在下方
-        drawBox(ctx, font, cx - 135, L.bigCy + 272, 270, 300, sel, { tear: 1, tearLine: 0 });
+        drawBox(ctx, font, cx - 135, L.bigCy + 272, 270, 300, sel, { tear: 1, tearLine: 0, rotY: 0.08 });
         // 玩偶大图（左）
         const dw = 330, dh = 440, dx = cx - 300, dy = L.bigCy - 300 + yOff;
+        // 3D玩偶展示台：落地投影 + 圆角图 + 呼吸浮动
+        for (let i = 3; i >= 1; i--) {
+          ctx.fillStyle = 'rgba(140,70,90,' + (0.08 * i) + ')';
+          ctx.beginPath(); ctx.ellipse(dx + dw / 2, dy + dh + 22 + i * 3, dw * (0.36 + i * 0.03), 20 + i * 4, 0, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.save();
+        ctx.shadowColor = 'rgba(160,80,100,0.35)'; ctx.shadowBlur = 28; ctx.shadowOffsetY = 14;
         rr(ctx, dx - 10, dy - 10, dw + 20, dh + 20, 40);
         ctx.fillStyle = current.rare ? '#fff3cf' : '#ffffff'; ctx.fill();
+        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
         ctx.strokeStyle = current.rare ? '#f5c542' : current.color; ctx.lineWidth = current.rare ? 9 : 6; ctx.stroke();
         const img = dollImg(current.id, () => app && app.invalidate());
         if (img) drawCover(ctx, img, dx, dy, dw, dh);
         else { ctx.fillStyle = current.color; ctx.fillRect(dx, dy, dw, dh); }
+        const sheen = ctx.createLinearGradient(dx, dy, dx + dw, dy + dh);
+        sheen.addColorStop(0, 'rgba(255,255,255,0.20)'); sheen.addColorStop(0.45, 'rgba(255,255,255,0)'); sheen.addColorStop(1, 'rgba(0,0,0,0.06)');
+        ctx.fillStyle = sheen; ctx.fillRect(dx, dy, dw, dh);
         ctx.restore();
         // 对应卡片（右，微倾斜）
         const cw2 = 252, ch2 = 360, cardX = cx + 62, cardY = L.bigCy - 252 + yOff;

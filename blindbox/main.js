@@ -144,13 +144,34 @@ const app = {
   applyDesignTransform(target) {
     target.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
   },
-  vibrate() {
-    if (typeof dy.vibrateShort !== 'function') return;
+  // 震动分级：level 1轻/2中/3重/4最重（盲盒越重震得越强，靠手感辨隐藏款）
+  vibrate(level) {
+    level = Math.max(1, Math.min(4, level || 1));
     const now = performance.now();
     // 节流震动 IPC，避免高频连点/拖动塞满宿主 Binder 队列。
     if (now - lastVibrateAt < 70) return;
     lastVibrateAt = now;
-    dy.vibrateShort({});
+    const hasShort = typeof dy !== 'undefined' && typeof dy.vibrateShort === 'function';
+    const hasLong = typeof dy !== 'undefined' && typeof dy.vibrateLong === 'function';
+    if (hasShort || hasLong) {
+      try {
+        if (level === 1 && hasShort) dy.vibrateShort({});
+        else if (level === 2 && hasShort) { dy.vibrateShort({}); setTimeout(() => { try { dy.vibrateShort({}); } catch (e) {} }, 140); }
+        else if (level === 3 && hasLong) dy.vibrateLong({});
+        else if (level === 4) {
+          if (hasLong) dy.vibrateLong({});
+          setTimeout(() => { try { if (hasShort) dy.vibrateShort({}); } catch (e) {} }, 420);
+          setTimeout(() => { try { if (hasShort) dy.vibrateShort({}); } catch (e) {} }, 580);
+        } else if (hasShort) dy.vibrateShort({});
+        return;
+      } catch (e) {}
+    }
+    // Web Vibration 降级（浏览器试玩）
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate([[18], [35, 45, 35], [130], [220, 60, 140, 60, 90]][level - 1]);
+      }
+    } catch (e) {}
   },
 };
 

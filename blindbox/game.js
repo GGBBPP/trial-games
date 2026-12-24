@@ -78,23 +78,54 @@ export function dollImg(id, onLoad) { return getImage('doll' + String(id).padSta
 
 // 音频：全部包内预制 MP3
 export function createAudio(store) {
-  let bgmEl = null, started = false;
+  // BGM 双缓冲交叉淡化：预制MP3本身首尾波形连续（尾音回卷到开头），
+  // 再提前0.45s启动下一遍并交叉淡化，消除MP3编码间隙，实现无缝loop
+  let els = [], cur = 0, started = false, timer = null;
   const sfx = {};
+  const VOL = 0.35, XFADE = 0.45;
+  function makeEl() { const a = new Audio(); a.loop = false; a.volume = 0; a.src = 'audio/bgm.mp3'; return a; }
+  function fade(el, to, ms) {
+    const from = el.volume, t0 = Date.now();
+    const step = () => { const k = Math.min(1, (Date.now() - t0) / ms); el.volume = from + (to - from) * k; if (k < 1 && !el.paused) setTimeout(step, 40); };
+    step();
+  }
+  function schedule() {
+    clearTimeout(timer);
+    const el = els[cur];
+    if (!el || store.save.muted) return;
+    const remain = (el.duration && isFinite(el.duration)) ? el.duration - el.currentTime : 18.46;
+    timer = setTimeout(() => {
+      if (store.save.muted || !started) return;
+      const nxt = els[1 - cur]; const old = els[cur]; cur = 1 - cur;
+      try { nxt.currentTime = 0; nxt.volume = 0; const p = nxt.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+      fade(nxt, VOL, XFADE * 1000); fade(old, 0, XFADE * 1000);
+      setTimeout(() => { try { old.pause(); } catch (e) {} }, XFADE * 1000 + 80);
+      schedule();
+    }, Math.max(60, (remain - XFADE) * 1000));
+  }
   return {
     startBgm() {
-      if (store.save.muted) return;
+      if (store.save.muted || started) return;
       try {
-        if (!bgmEl) { bgmEl = new Audio(); bgmEl.loop = true; bgmEl.volume = 0.35; bgmEl.src = 'audio/bgm.mp3'; }
-        started = true;
-        const p = bgmEl.play(); if (p && p.catch) p.catch(() => {});
+        if (!els.length) els = [makeEl(), makeEl()];
+        started = true; cur = 0;
+        els[0].volume = VOL;
+        const p = els[0].play(); if (p && p.catch) p.catch(() => { started = false; });
+        if (els[0].readyState >= 1) schedule();
+        else els[0].addEventListener('loadedmetadata', schedule, { once: true });
       } catch (e) {}
     },
     toggleMusic() {
       store.setMuted(!store.save.muted);
-      if (store.save.muted) { if (bgmEl) bgmEl.pause(); } else this.startBgm();
+      if (store.save.muted) this.pause(); else { started = false; this.startBgm(); }
     },
-    pause() { if (bgmEl) bgmEl.pause(); },
-    resume() { if (started && !store.save.muted && bgmEl) { const p = bgmEl.play(); if (p && p.catch) p.catch(() => {}); } },
+    pause() { clearTimeout(timer); els.forEach(a => { try { a.pause(); } catch (e) {} }); },
+    resume() {
+      if (started && !store.save.muted && els[cur]) {
+        const p = els[cur].play(); if (p && p.catch) p.catch(() => {});
+        schedule();
+      }
+    },
     sfx(name) {
       if (store.save.muted) return;
       try {
