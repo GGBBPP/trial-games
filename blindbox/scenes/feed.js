@@ -13,7 +13,7 @@ export function createScene() {
     const placed = app.placeCenteredHitbox({ width: w, height: h, preferredY: box.bottom - 88, hardMinWidth: 220, minHeight: 88, bottomGap: 24 });
     return { x: placed.x, y: placed.y, w: placed.width, h: placed.height };
   }
-  function inRect(p, r) { return r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h; }
+  function inRect(p, r) { const pad = 28; return r && p.x >= r.x - pad && p.x <= r.x + r.w + pad && p.y >= r.y - pad && p.y <= r.y + r.h + pad; }
   return {
     mount(host) { app = host; press = null; preloadImages(['hero'], () => app && app.invalidate()); },
     unmount() { press = null; app = null; },

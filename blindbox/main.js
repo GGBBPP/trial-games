@@ -329,10 +329,29 @@ let enteringDetail = false;
       const action = active.onPointer(type, point, e);
       if (activeName === 'feed' && action === 'enter-detail' && requestDetail && !enteringDetail) {
         enteringDetail = true;
-        requestDetail().catch(function (err) {
-          console.warn('[scene] 进入详情失败', err);
-        }).finally(function () {
+        // 浏览器试玩无抖音宿主桥，dy.enterDetail 会抛错/无响应且不会触发 lifecycle 切详情，
+        // 表现为点「开始选盒」没反应。失败或超时则本地直接切详情场景兜底；
+        // 抖音内成功时由宿主 lifecycle 切页，本地兜底切到同一详情场景不冲突。
+        let settled = false;
+        const fallback = function (err) {
+          if (settled) return;
+          settled = true;
+          if (err) console.warn('[scene] 宿主进入详情失败，本地切换', err);
+          if (wanted === 'feed') switchScene('detail');
           enteringDetail = false;
+          invalidate();
+        };
+        const timer = setTimeout(function () { fallback(null); }, 900);
+        Promise.resolve().then(requestDetail).then(function () {
+          // 宿主已受理但 lifecycle 未在短时间内切页时同样兜底，避免卡首屏
+          setTimeout(function () {
+            clearTimeout(timer);
+            if (!settled && wanted === 'feed') fallback(null);
+            else { settled = true; enteringDetail = false; }
+          }, 600);
+        }).catch(function (err) {
+          clearTimeout(timer);
+          fallback(err);
         });
       }
       // 场景在静止态（update 返回 false）停掉 RAF 后，非 move 输入保底唤醒一次重绘，避免结算/重开按钮点击后画面定格。
