@@ -59,10 +59,10 @@ export function createScene() {
       ctx.fillStyle = '#d94f73'; ctx.font = '900 96px ' + font;
       ctx.fillText('抽盲盒', cx, titleY);
       ctx.fillStyle = '#8a5a44'; ctx.font = '700 36px ' + font;
-      ctx.fillText('动物·国风·酷Girl 多系列 · 听声辨隐藏', cx, titleY + 82);
+      ctx.fillText('动物·国风·酷Girl·甜丧·正太 多系列 · 听声辨隐藏', cx, titleY + 82);
       const got = app.store.totalCollected();
       ctx.font = '28px ' + font; ctx.fillStyle = '#b07a63';
-      ctx.fillText(got > 0 ? '已收集 ' + got + ' / 48 款啦' : '免费抽 · 稀有款闪闪发光', cx, titleY + 134);
+      ctx.fillText(got > 0 ? '已收集 ' + got + ' / 60 款啦' : '免费抽 · 稀有款闪闪发光', cx, titleY + 134);
       const r = entryRect(); if (!r) return;
       ctx.fillStyle = '#8a5a44'; ctx.font = '700 32px ' + font;
       ctx.fillText('选盒 · 摇一摇听声 · 撕顶揭晓', cx, r.y - 52);
