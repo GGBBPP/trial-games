@@ -73,7 +73,7 @@ export function createScene() {
     lastShakeAt = t; heard = true;
     phase = 'shaking'; phaseT = 0;
     app.store.audio.startBgm();
-    app.store.audio.sfx('shake' + String(current.id).padStart(2, '0'));
+    app.store.audio.sfx('shake-' + ['light','mid','heavy','xheavy'][weightLevel() - 1] + (current.bell ? '-bell' : ''));
     app.vibrate(weightLevel()); shakePulsed = false;
   }
   function startTear() {
