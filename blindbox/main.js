@@ -29,8 +29,9 @@ document.body.appendChild(canvas);
 const view = { dpr: 0, scale: 1, ox: 0, oy: 0 };
 
 function applyCanvasSize() {
-  // 画布像素上限：dpr2 大屏约860x1864，双缓冲+全屏重绘占内存；长边封顶1600（约dpr1.7）清晰度基本无损
-  const nextDpr = Math.min(window.devicePixelRatio || 1, 2, 1600 / Math.max(window.innerWidth, window.innerHeight));
+  // 画布按设备像素比渲染：iPhone dpr3 时长边封顶2400（约1107x2400，接近原生1170宽），
+  // 避免旧版长边1600被手机二次拉伸1.58倍导致盒子/文字发糊；单画布约10MB，本作图片仅13张可控
+  const nextDpr = Math.min(window.devicePixelRatio || 1, 3, 2400 / Math.max(window.innerWidth, window.innerHeight));
   const nextW = Math.max(1, Math.round(window.innerWidth * nextDpr));
   const nextH = Math.max(1, Math.round(window.innerHeight * nextDpr));
   if (view.dpr === nextDpr && canvas.width === nextW && canvas.height === nextH) return false;
@@ -46,6 +47,8 @@ function applyCanvasSize() {
 // 先确定主画布尺寸再取 2D 上下文，避免首屏重复重建底层 RenderBuffer。
 applyCanvasSize();
 const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = true;
+ctx.imageSmoothingQuality = 'high';
 let snapshot = null;
 let lastSnapshot = undefined;
 let wanted = 'feed';
@@ -202,6 +205,9 @@ function prefetchDetailIfFeed() {
 
 function render() {
   if (paused) return;
+  // 画布尺寸变化会重置平滑设置，每帧重设保证图片高质量缩放不糊
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   if (active) {
     active.render(ctx);
   } else {
@@ -389,7 +395,7 @@ dy.onLifecycleChange(function (state) {
     return;
   }
   if (state.type === 'show') void store.start();
-  switchScene('detail');
+  switchScene(state.scene ?? 'feed');
   if (readyCalled && state.type === 'show') setTimeout(prefetchDetailIfFeed, 0);
   invalidate();
 });

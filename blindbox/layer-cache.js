@@ -13,7 +13,7 @@ export function createLayerCache() {
   function resize(nextW, nextH, dpr) {
     const w = Math.max(1, +nextW || 1);
     const h = Math.max(1, +nextH || 1);
-    const ratio = Math.min(2, Math.max(1, +dpr || 1));
+    const ratio = Math.min(3, Math.max(1, +dpr || 1));
     const pxW = Math.max(1, Math.round(w * ratio));
     const pxH = Math.max(1, Math.round(h * ratio));
     if (w === logicalW && h === logicalH && canvas.width === pxW && canvas.height === pxH) return false;

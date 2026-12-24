@@ -145,6 +145,8 @@ export function rr(ctx, x, y, w, h, r) {
 }
 export function drawCover(ctx, img, x, y, w, h) {
   if (!img || !img.width) return false;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   const s = Math.max(w / img.width, h / img.height);
   const sw = w / s, sh = h / s;
   ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
@@ -152,6 +154,8 @@ export function drawCover(ctx, img, x, y, w, h) {
 }
 export function drawContain(ctx, img, x, y, w, h) {
   if (!img || !img.width) return false;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   const s = Math.min(w / img.width, h / img.height);
   const dw = img.width * s, dh = img.height * s;
   ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
